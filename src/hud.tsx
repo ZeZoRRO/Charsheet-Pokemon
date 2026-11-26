@@ -197,20 +197,28 @@ function FloatingHudApp() {
     };
   }, [acceptIfNewer]);
 
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
   useEffect(() => {
     if (!OBR.isAvailable || !OBR.isReady) return;
     let active = true;
     const syncSize = async () => {
       const vw = await OBR.viewport.getWidth().catch(() => 1280);
       if (active) {
-        void resizeInitiativeHudPopover(initState.entries.length, collapsed, vw);
+        setIsMobileViewport(vw < 680);
+        void resizeInitiativeHudPopover(
+          initState.entries.length,
+          collapsed,
+          vw,
+          placement
+        );
       }
     };
     void syncSize();
     return () => {
       active = false;
     };
-  }, [initState.entries.length, collapsed]);
+  }, [initState.entries.length, collapsed, placement]);
 
   const publishState = useCallback(async (next: InitiativeSyncState) => {
     setInitState(next);
@@ -248,6 +256,7 @@ function FloatingHudApp() {
     if (!OBR.isAvailable || !OBR.isReady) return;
 
     const vw = await OBR.viewport.getWidth().catch(() => 1280);
+    setIsMobileViewport(vw < 680);
     if (vw < 680 && placement === 'right-of-tabs') {
       await openInitiativeHudPopover(
         placement,
@@ -258,7 +267,8 @@ function FloatingHudApp() {
       await resizeInitiativeHudPopover(
         initState.entries.length,
         nextCollapsed,
-        vw
+        vw,
+        placement
       );
     }
   };
@@ -279,10 +289,13 @@ function FloatingHudApp() {
     void closeInitiativeHudPopover();
   };
 
+  const alignEnd =
+    isMobileViewport && placement === 'right-of-tabs' && collapsed;
+
   return (
     <div
-      className={`w-full p-0.5 sm:p-1 flex items-start bg-transparent ${
-        placement === 'below-tabs' ? 'justify-start' : 'justify-end'
+      className={`w-full p-0.5 flex items-start bg-transparent ${
+        alignEnd ? 'justify-end' : 'justify-start'
       }`}
     >
       <InitiativeTurnStrip

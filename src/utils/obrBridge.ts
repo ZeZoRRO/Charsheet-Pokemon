@@ -362,10 +362,13 @@ export async function setObrPopoverSize(
   }
 }
 
+const DESKTOP_TABS_RIGHT_ANCHOR_X = 264;
+
 export function getHudDimensions(
   entryCount: number,
   collapsed = false,
-  viewportWidth = 1280
+  viewportWidth = 1280,
+  placement: HudPlacement = 'right-of-tabs'
 ): { width: number; height: number } {
   const safeViewport = Math.max(280, Math.floor(viewportWidth || 1280));
   const isMobile = safeViewport < 680;
@@ -379,23 +382,37 @@ export function getHudDimensions(
         height: 46,
       };
     }
-    return { width: 224, height: 50 };
+    return { width: 214, height: 48 };
   }
 
-  if (safeViewport < 640) {
-    const maxMobileWidth = Math.max(240, safeViewport - 20);
-    const visibleSlots = Math.min(5, Math.max(1, entryCount));
-    const idealWidth = 136 + visibleSlots * 54;
+  if (entryCount === 0) {
     return {
-      width: Math.min(maxMobileWidth, Math.max(248, idealWidth)),
-      height: 96,
+      width: isMobile ? Math.min(250, safeViewport - 20) : 260,
+      height: 48,
     };
   }
 
-  const maxDesktopWidth = Math.min(760, Math.max(320, safeViewport - 32));
+  if (isMobile) {
+    const maxMobileWidth = Math.max(240, safeViewport - 20);
+    const visibleSlots = Math.min(5, Math.max(1, entryCount));
+    const idealWidth = 136 + visibleSlots * 52;
+    return {
+      width: Math.min(maxMobileWidth, Math.max(248, idealWidth)),
+      height: 92,
+    };
+  }
+
+  const rightUiReserve = safeViewport < 960 ? 200 : 256;
+  const maxDesktopWidth =
+    placement === 'right-of-tabs'
+      ? Math.min(580, Math.max(264, safeViewport - DESKTOP_TABS_RIGHT_ANCHOR_X - rightUiReserve))
+      : Math.min(640, Math.max(300, safeViewport - 32));
   const visibleSlots = Math.min(7, Math.max(1, entryCount));
-  const width = Math.min(maxDesktopWidth, Math.max(320, 176 + visibleSlots * 80));
-  return { width, height: safeViewport < 1024 ? 132 : 140 };
+  const idealDesktopWidth = 166 + visibleSlots * 62;
+  return {
+    width: Math.min(maxDesktopWidth, Math.max(260, idealDesktopWidth)),
+    height: 96,
+  };
 }
 
 export async function isInitiativeHudOpen(): Promise<boolean> {
@@ -411,14 +428,20 @@ export async function isInitiativeHudOpen(): Promise<boolean> {
 export async function resizeInitiativeHudPopover(
   entryCount: number,
   collapsed: boolean,
-  viewportWidth?: number
+  viewportWidth?: number,
+  placement: HudPlacement = 'right-of-tabs'
 ): Promise<void> {
   if (!OBR.isAvailable || !OBR.isReady) return;
   const resolvedViewport =
     typeof viewportWidth === 'number' && viewportWidth > 0
       ? viewportWidth
       : await OBR.viewport.getWidth().catch(() => 1280);
-  const { width, height } = getHudDimensions(entryCount, collapsed, resolvedViewport);
+  const { width, height } = getHudDimensions(
+    entryCount,
+    collapsed,
+    resolvedViewport,
+    placement
+  );
   try {
     await Promise.all([
       OBR.popover.setWidth(HUD_POPOVER_ID, width),
@@ -441,23 +464,33 @@ export async function openInitiativeHudPopover(
     const targetCollapsed =
       typeof collapsedOverride === 'boolean'
         ? collapsedOverride
-        : isMobile && placement === 'right-of-tabs';
+        : placement === 'right-of-tabs';
 
     const { width, height } = getHudDimensions(
       entryCount,
       targetCollapsed,
-      viewportWidth
+      viewportWidth,
+      placement
     );
-    const useRightOfTabs =
-      placement === 'right-of-tabs' && (targetCollapsed || !isMobile);
+    const useMobileTopRightGap =
+      isMobile && placement === 'right-of-tabs' && targetCollapsed;
 
-    const anchorPosition = useRightOfTabs
-      ? isMobile
-        ? { left: Math.max(width + 12, viewportWidth - 62), top: 10 }
-        : { left: Math.max(380, viewportWidth - 14), top: 12 }
-      : isMobile
-        ? { left: 10, top: 58 }
-        : { left: 16, top: 68 };
+    const anchorPosition =
+      placement === 'right-of-tabs'
+        ? isMobile
+          ? targetCollapsed
+            ? { left: Math.max(width + 12, viewportWidth - 62), top: 10 }
+            : { left: 10, top: 58 }
+          : {
+              left: Math.min(
+                DESKTOP_TABS_RIGHT_ANCHOR_X,
+                Math.max(210, viewportWidth - width - 200)
+              ),
+              top: 12,
+            }
+        : isMobile
+          ? { left: 10, top: 58 }
+          : { left: 16, top: 68 };
 
     await OBR.popover.open({
       id: HUD_POPOVER_ID,
@@ -467,7 +500,7 @@ export async function openInitiativeHudPopover(
       anchorReference: 'POSITION',
       anchorPosition,
       anchorOrigin: { horizontal: 'LEFT', vertical: 'TOP' },
-      transformOrigin: useRightOfTabs
+      transformOrigin: useMobileTopRightGap
         ? { horizontal: 'RIGHT', vertical: 'TOP' }
         : { horizontal: 'LEFT', vertical: 'TOP' },
       hidePaper: true,

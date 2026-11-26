@@ -208,7 +208,7 @@ export function InitiativeTurnStrip({
 
   if (collapsed) {
     return (
-      <div className="inline-flex items-center gap-1 sm:gap-1.5 max-w-full min-w-0 bg-[#141A21]/95 border-2 border-[#090D12] px-1.5 py-1 sm:px-2 sm:py-1.5 shadow-2xl">
+      <div className="inline-flex items-center gap-1 sm:gap-1.5 h-[42px] sm:h-[44px] max-w-full min-w-0 bg-[#141A21]/95 border-2 border-[#090D12] px-1.5 py-1 sm:px-2 shadow-2xl">
         {onToggleCollapse && (
           <button
             type="button"
@@ -263,7 +263,9 @@ export function InitiativeTurnStrip({
               onClick={onToggleCollapse}
               title="Ciutkan Initiative Strip"
               aria-label="Ciutkan Initiative Strip"
-              className="w-6 h-8 sm:w-7 sm:h-11 -skew-x-10 bg-[#B45309] hover:bg-[#D97706] border-2 border-[#090D12] shadow-[inset_1px_1px_0_rgba(255,255,255,0.28)] flex items-center justify-center text-white cursor-pointer"
+              className={`-skew-x-10 bg-[#B45309] hover:bg-[#D97706] border-2 border-[#090D12] shadow-[inset_1px_1px_0_rgba(255,255,255,0.28)] flex items-center justify-center text-white cursor-pointer ${
+                floating ? 'w-6 h-7 sm:h-8' : 'w-6 h-8 sm:w-7 sm:h-11'
+              }`}
             >
               <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 skew-x-10" />
             </button>
@@ -277,9 +279,11 @@ export function InitiativeTurnStrip({
 
           <div
             title={`Round ${round}`}
-            className="w-6 py-0.5 sm:w-7 sm:py-1 -skew-x-10 bg-[#1B2531] border-2 border-[#090D12] flex items-center justify-center"
+            className={`-skew-x-10 bg-[#1B2531] border-2 border-[#090D12] flex items-center justify-center ${
+              floating ? 'w-6 py-0.5' : 'w-6 py-0.5 sm:w-7 sm:py-1'
+            }`}
           >
-            <span className="skew-x-10 font-mono tabular-nums text-[9px] sm:text-[10px] font-bold text-[#F6C445]">
+            <span className="skew-x-10 font-mono tabular-nums text-[9px] font-bold text-[#F6C445]">
               R{formattedRound}
             </span>
           </div>
@@ -287,7 +291,7 @@ export function InitiativeTurnStrip({
 
         {/* Optional Floating HUD Controls (Placement & Close) */}
         {floating && (
-          <div className="flex items-center gap-0.5 sm:gap-1">
+          <div className="flex items-center gap-0.5">
             {onTogglePlacement && (
               <button
                 type="button"
@@ -298,9 +302,9 @@ export function InitiativeTurnStrip({
                     : 'Pindah HUD ke kanan tab'
                 }
                 aria-label="Ganti posisi Initiative HUD"
-                className="hidden sm:flex w-6 h-6 bg-[#18212C]/95 hover:bg-[#263547] border border-[#090D12] items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+                className="hidden sm:flex w-5 h-5 bg-[#18212C]/95 hover:bg-[#263547] border border-[#090D12] items-center justify-center text-slate-300 hover:text-white cursor-pointer"
               >
-                <ArrowLeftRight className="w-3 h-3" />
+                <ArrowLeftRight className="w-2.5 h-2.5" />
               </button>
             )}
             {onCloseHud && (
@@ -309,9 +313,9 @@ export function InitiativeTurnStrip({
                 onClick={onCloseHud}
                 title="Sembunyikan HUD"
                 aria-label="Sembunyikan HUD"
-                className="w-6 h-5 sm:h-6 bg-[#18212C]/95 hover:bg-[#5E1A22] border border-[#090D12] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+                className="w-5 h-5 bg-[#18212C]/95 hover:bg-[#5E1A22] border border-[#090D12] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
               >
-                <X className="w-3 h-3" />
+                <X className="w-2.5 h-2.5" />
               </button>
             )}
           </div>
@@ -354,7 +358,7 @@ export function InitiativeTurnStrip({
               }${isActed ? ' · DONE' : ''}`}
               className={`group relative shrink-0 -skew-x-10 overflow-hidden border-2 transition-all text-left ${
                 floating
-                  ? 'w-[48px] h-[72px] sm:w-[70px] sm:h-[100px]'
+                  ? 'w-[48px] h-[72px] sm:w-[56px] sm:h-[80px]'
                   : 'w-[58px] h-[86px] sm:w-[74px] sm:h-[104px]'
               } ${canReorderOrJump ? 'cursor-pointer' : 'cursor-default'} ${
                 isTurn
@@ -422,7 +426,7 @@ export function InitiativeTurnStrip({
                   >
                     ▲{entry.initiative}
                   </span>
-                  {isTurn && (
+                  {isTurn && !floating && (
                     <span className="hidden sm:inline font-mono text-[8px] font-bold text-[#F6C445] uppercase tracking-tight">
                       TURN
                     </span>
@@ -447,8 +451,8 @@ export function InitiativeTurnStrip({
 
       {/* Right Action Block: Active Turn Status + End Turn Button */}
       <div
-        className={`shrink-0 flex flex-col justify-between items-stretch gap-1 sm:gap-1.5 pl-1 border-l border-[#233142]/70 py-0.5 ${
-          floating ? 'w-[86px] sm:w-[122px]' : 'w-[96px] sm:w-[132px]'
+        className={`shrink-0 flex flex-col justify-between items-stretch gap-1 pl-1.5 border-l border-[#233142]/70 py-0.5 ${
+          floating ? 'w-[86px] sm:w-[106px]' : 'w-[96px] sm:w-[132px]'
         }`}
       >
         <div className="bg-[#141C25]/95 border border-[#253241] rounded px-1.5 py-0.5 sm:px-2 sm:py-1">
