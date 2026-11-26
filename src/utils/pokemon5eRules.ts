@@ -8,6 +8,7 @@ import {
   PokemonStatusCondition,
   PokemonType,
   RollCategory,
+  RollEntry,
   SavingThrowProficiencies,
   SkillName,
   SkillProficiencies,
@@ -35,6 +36,89 @@ export function getRollCategoryLabel(category: RollCategory): string {
     default:
       return 'Custom Roll';
   }
+}
+
+export interface CompactRollDetail {
+  modeTag?: 'ADV' | 'DIS';
+  diceBody: string;
+  diceSummary: string;
+  critTag?: 'NAT 20' | 'CRIT' | 'NAT 1';
+}
+
+export function formatCompactRollDetail(roll: RollEntry): CompactRollDetail {
+  const modeTag: 'ADV' | 'DIS' | undefined =
+    roll.rollMode === 'advantage'
+      ? 'ADV'
+      : roll.rollMode === 'disadvantage'
+        ? 'DIS'
+        : undefined;
+
+  const isD20Roll =
+    roll.diceRolls.length > 0 &&
+    ((roll.category !== 'damage' && roll.category !== 'custom') ||
+      Boolean(modeTag) ||
+      (Array.isArray(roll.dieChips) &&
+        roll.dieChips.length > 0 &&
+        roll.dieChips.every((c) => c.sides === 20)) ||
+      /^\s*[+-]?\s*1d20\b/i.test(roll.formula));
+
+  const critTag: 'NAT 20' | 'CRIT' | 'NAT 1' | undefined =
+    isD20Roll && roll.selectedDie === 20
+      ? 'NAT 20'
+      : roll.isCrit
+        ? 'CRIT'
+        : roll.isFumble || (isD20Roll && roll.selectedDie === 1)
+          ? 'NAT 1'
+          : undefined;
+
+  let diceBody = roll.formula;
+  let diceSummary = roll.formula;
+
+  if (isD20Roll && roll.diceRolls.length > 0) {
+    const chosen =
+      typeof roll.selectedDie === 'number' ? roll.selectedDie : roll.diceRolls[0];
+    const netMod = roll.total - chosen;
+    const modSuffix =
+      netMod > 0 ? ` + ${netMod}` : netMod < 0 ? ` - ${Math.abs(netMod)}` : '';
+
+    if (modeTag && roll.diceRolls.length >= 2) {
+      diceBody = `(${roll.diceRolls.join(', ')} → ${chosen})${modSuffix}`;
+      diceSummary = `${modeTag} ${diceBody}`;
+    } else {
+      diceBody = `d20(${chosen})${modSuffix}`;
+      diceSummary = modeTag ? `${modeTag} ${diceBody}` : diceBody;
+    }
+  } else if (roll.breakdown) {
+    const lhs = roll.breakdown.split(' = ')[0]?.trim();
+    diceBody = lhs || roll.formula;
+    diceSummary = modeTag ? `${modeTag} ${diceBody}` : diceBody;
+  }
+
+  return {
+    modeTag,
+    diceBody,
+    diceSummary,
+    critTag,
+  };
+}
+
+export function formatRollNotificationMessage(roll: RollEntry): string {
+  const prefix = roll.visibility === 'hidden' ? '[Hidden GM] ' : '';
+  const checkType = getRollCategoryLabel(roll.category);
+  const who =
+    roll.rollerName && roll.rollerName !== roll.characterName
+      ? `${roll.rollerName} (${roll.characterName})`
+      : roll.characterName;
+  const actionLabel =
+    roll.category === 'initiative'
+      ? roll.label && roll.label.toLowerCase() !== 'initiative'
+        ? roll.label
+        : 'Initiative'
+      : `${checkType}: ${roll.label}`;
+
+  const detail = formatCompactRollDetail(roll);
+  const tagSuffix = detail.critTag ? ` [${detail.critTag}]` : '';
+  return `${prefix}${who} · ${actionLabel} · ${detail.diceSummary} → ${roll.total}${tagSuffix}`;
 }
 
 export const ABILITY_KEYS: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];

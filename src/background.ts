@@ -15,7 +15,7 @@ import {
   openInitiativeHudPopover,
   syncInitiativeToObr,
 } from './utils/obrBridge';
-import { getRollCategoryLabel } from './utils/pokemon5eRules';
+import { formatRollNotificationMessage } from './utils/pokemon5eRules';
 
 const ROLL_CHANNEL = 'com.pokemon5e.character-sheet/rolls';
 const HUD_DISMISSED_SESSION_KEY = 'pokemon5e-hud-dismissed-session';
@@ -205,15 +205,8 @@ if (OBR.isAvailable) {
         return;
       }
 
-      const prefix = roll.visibility === 'hidden' ? '[Hidden GM] ' : '';
-      const checkType = getRollCategoryLabel(roll.category);
-      const who =
-        roll.rollerName && roll.rollerName !== roll.characterName
-          ? `${roll.rollerName} (${roll.characterName})`
-          : roll.characterName;
-
       void OBR.notification.show(
-        `${prefix}${who} · ${checkType}: ${roll.label} → ${roll.total}`,
+        formatRollNotificationMessage(roll),
         roll.isCrit ? 'SUCCESS' : roll.isFumble ? 'ERROR' : 'INFO'
       );
 

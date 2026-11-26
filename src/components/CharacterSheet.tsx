@@ -1109,7 +1109,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                         type="button"
                         onClick={() => void handleRefreshMapToken()}
                         disabled={isSyncingToken}
-                        title="Sinkronkan ulang HP & Status ke token peta"
+                        title="Sinkronkan ulang HP, AC & Status ke token peta"
                         className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-[#1B242E] hover:bg-[#253240] text-slate-200 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
                       >
                         <RefreshCw

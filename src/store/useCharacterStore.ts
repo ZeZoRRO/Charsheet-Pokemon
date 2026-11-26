@@ -1117,6 +1117,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
           patch.hpCurrent !== undefined ||
           patch.hpMax !== undefined ||
           patch.tempHp !== undefined ||
+          patch.ac !== undefined ||
           patch.statusCondition !== undefined ||
           patch.name !== undefined ||
           patch.linkedTokenId !== undefined

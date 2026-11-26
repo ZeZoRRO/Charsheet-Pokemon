@@ -7,7 +7,10 @@ import {
   RollEntry,
 } from '../types/pokemon5e';
 import { sanitizeBackupPayload } from './initiativePersistence';
-import { getRollCategoryLabel } from './pokemon5eRules';
+import {
+  formatRollNotificationMessage,
+  getRollCategoryLabel,
+} from './pokemon5eRules';
 
 const ROLL_CHANNEL = 'com.pokemon5e.character-sheet/rolls';
 const DICE_PLUS_CHANNEL = 'dice-plus/roll-request';
@@ -298,7 +301,6 @@ export async function broadcastRollToObr(
     roll.rollerName && roll.rollerName !== roll.characterName
       ? `${roll.rollerName} (${roll.characterName})`
       : roll.characterName;
-  const prefix = roll.visibility === 'hidden' ? '[Hidden GM] ' : '';
 
   try {
     // 1. Real-time broadcast to all other players and GM (triggers background.ts notification)
@@ -340,7 +342,7 @@ export async function broadcastRollToObr(
 
     // 4. Local confirmation toast for the rolling player
     await OBR.notification.show(
-      `${prefix}${who} · ${checkType}: ${roll.label} → ${roll.total}`,
+      formatRollNotificationMessage(roll),
       roll.isCrit ? 'SUCCESS' : roll.isFumble ? 'ERROR' : 'INFO'
     );
   } catch {
@@ -366,15 +368,21 @@ export function getHudDimensions(
   viewportWidth = 1280
 ): { width: number; height: number } {
   const safeViewport = Math.max(280, Math.floor(viewportWidth || 1280));
-  const isMobile = safeViewport < 640;
+  const isMobile = safeViewport < 680;
 
   if (collapsed) {
-    return isMobile
-      ? { width: Math.min(216, safeViewport - 20), height: 50 }
-      : { width: 224, height: 50 };
+    if (isMobile) {
+      // Fit cleanly between the left extension dock (~190px) and top-right chevron (~58px)
+      const availableTopGap = Math.max(124, safeViewport - 254);
+      return {
+        width: Math.min(204, availableTopGap),
+        height: 46,
+      };
+    }
+    return { width: 224, height: 50 };
   }
 
-  if (isMobile) {
+  if (safeViewport < 640) {
     const maxMobileWidth = Math.max(240, safeViewport - 20);
     const visibleSlots = Math.min(5, Math.max(1, entryCount));
     const idealWidth = 136 + visibleSlots * 54;
@@ -423,26 +431,41 @@ export async function resizeInitiativeHudPopover(
 
 export async function openInitiativeHudPopover(
   placement: HudPlacement = 'right-of-tabs',
-  entryCount = 4
+  entryCount = 4,
+  collapsedOverride?: boolean
 ): Promise<boolean> {
   if (!OBR.isAvailable || !OBR.isReady) return false;
   try {
     const viewportWidth = await OBR.viewport.getWidth().catch(() => 1280);
-    const { width, height } = getHudDimensions(entryCount, false, viewportWidth);
-    const isMobile = viewportWidth < 640;
-    const useRightOfTabs = placement === 'right-of-tabs' && viewportWidth >= 680;
+    const isMobile = viewportWidth < 680;
+    const targetCollapsed =
+      typeof collapsedOverride === 'boolean'
+        ? collapsedOverride
+        : isMobile && placement === 'right-of-tabs';
+
+    const { width, height } = getHudDimensions(
+      entryCount,
+      targetCollapsed,
+      viewportWidth
+    );
+    const useRightOfTabs =
+      placement === 'right-of-tabs' && (targetCollapsed || !isMobile);
+
+    const anchorPosition = useRightOfTabs
+      ? isMobile
+        ? { left: Math.max(width + 12, viewportWidth - 62), top: 10 }
+        : { left: Math.max(380, viewportWidth - 14), top: 12 }
+      : isMobile
+        ? { left: 10, top: 58 }
+        : { left: 16, top: 68 };
 
     await OBR.popover.open({
       id: HUD_POPOVER_ID,
-      url: `/hud.html?placement=${useRightOfTabs ? 'right-of-tabs' : 'below-tabs'}`,
+      url: `/hud.html?placement=${placement}&collapsed=${targetCollapsed ? '1' : '0'}`,
       width,
       height,
       anchorReference: 'POSITION',
-      anchorPosition: isMobile
-        ? { left: 10, top: 58 }
-        : useRightOfTabs
-          ? { left: Math.max(380, viewportWidth - 14), top: 12 }
-          : { left: 16, top: 68 },
+      anchorPosition,
       anchorOrigin: { horizontal: 'LEFT', vertical: 'TOP' },
       transformOrigin: useRightOfTabs
         ? { horizontal: 'RIGHT', vertical: 'TOP' }

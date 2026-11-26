@@ -16,7 +16,10 @@ import {
 } from './utils/initiativePersistence';
 import { initObrBridge } from './utils/obrBridge';
 import { syncAllLinkedPokemonTokens } from './utils/obrTokenSync';
-import { getRollCategoryLabel } from './utils/pokemon5eRules';
+import {
+  formatCompactRollDetail,
+  getRollCategoryLabel,
+} from './utils/pokemon5eRules';
 
 export default function App() {
   const party = useCharacterStore((s) => s.party);
@@ -311,48 +314,72 @@ export default function App() {
       {/* Dismissible Latest Roll Banner (< xl) */}
       {latestRoll &&
         activeTab !== 'history' &&
-        dismissedRollId !== latestRoll.id && (
-          <div
-            className={`xl:hidden px-3 sm:px-4 py-1.5 border-b border-[#2B3949] flex items-center justify-between gap-2 text-xs shrink-0 ${
-              latestRoll.visibility === 'hidden' ? 'bg-[#2A1D3D]' : 'bg-[#1C2530]'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => handleSelectTab('history')}
-              className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left cursor-pointer"
+        dismissedRollId !== latestRoll.id &&
+        (() => {
+          const rollDetail = formatCompactRollDetail(latestRoll);
+          const rollHeader =
+            latestRoll.category === 'initiative'
+              ? latestRoll.label && latestRoll.label.toLowerCase() !== 'initiative'
+                ? latestRoll.label
+                : 'Initiative'
+              : `${getRollCategoryLabel(latestRoll.category)}: ${latestRoll.label}`;
+
+          return (
+            <div
+              className={`xl:hidden px-3 sm:px-4 py-1.5 border-b border-[#2B3949] flex items-center justify-between gap-2 text-xs shrink-0 ${
+                latestRoll.visibility === 'hidden' ? 'bg-[#2A1D3D]' : 'bg-[#1C2530]'
+              }`}
             >
-              <span className="truncate text-slate-200">
-                {latestRoll.visibility === 'hidden' ? '[GM] ' : ''}
-                <strong className="text-white">{latestRoll.characterName}</strong> —{' '}
-                <span className="text-[#F6C445]">
-                  {getRollCategoryLabel(latestRoll.category)}
-                </span>
-                : {latestRoll.label}
-              </span>
-              <span
-                className={`font-mono tabular-nums font-bold shrink-0 text-xs ${
-                  latestRoll.isCrit
-                    ? 'text-[#38D46A]'
-                    : latestRoll.isFumble
-                      ? 'text-[#F04848]'
-                      : 'text-[#F6C445]'
-                }`}
+              <button
+                type="button"
+                onClick={() => handleSelectTab('history')}
+                className="flex-1 min-w-0 flex items-center justify-between gap-2.5 text-left cursor-pointer"
               >
-                {latestRoll.total}
-                {latestRoll.isCrit ? ' CRIT' : latestRoll.isFumble ? ' NAT1' : ''}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDismissedRollId(latestRoll.id)}
-              aria-label="Dismiss roll notification"
-              className="p-1 text-slate-400 hover:text-white shrink-0 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-slate-200 leading-tight">
+                    {latestRoll.visibility === 'hidden' ? '[GM] ' : ''}
+                    <strong className="text-white">{latestRoll.characterName}</strong> —{' '}
+                    <span className="text-[#F6C445]">{rollHeader}</span>
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] font-mono tabular-nums text-slate-300 truncate leading-tight">
+                    {rollDetail.modeTag && (
+                      <span
+                        className={`px-1 py-[1px] rounded text-[9px] font-bold uppercase leading-none shrink-0 ${
+                          rollDetail.modeTag === 'ADV'
+                            ? 'bg-[#267347] text-white'
+                            : 'bg-[#A66316] text-white'
+                        }`}
+                      >
+                        {rollDetail.modeTag}
+                      </span>
+                    )}
+                    <span className="truncate">{rollDetail.diceBody}</span>
+                  </div>
+                </div>
+                <span
+                  className={`font-mono tabular-nums font-bold shrink-0 text-xs whitespace-nowrap ${
+                    latestRoll.isCrit
+                      ? 'text-[#38D46A]'
+                      : latestRoll.isFumble
+                        ? 'text-[#F04848]'
+                        : 'text-[#F6C445]'
+                  }`}
+                >
+                  → {latestRoll.total}
+                  {rollDetail.critTag ? ` · ${rollDetail.critTag}` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDismissedRollId(latestRoll.id)}
+                aria-label="Dismiss roll notification"
+                className="p-1 text-slate-400 hover:text-white shrink-0 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          );
+        })()}
 
       {/* Main Layout: Left Party Sidebar + Center Sheet/Initiative/History + Right Docked Log */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden relative">

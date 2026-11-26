@@ -71,10 +71,12 @@ function computeNextEndTurnState(current: InitiativeSyncState): InitiativeSyncSt
 }
 
 function FloatingHudApp() {
-  const initialPlacementParam =
+  const urlParams =
     typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('placement')
+      ? new URLSearchParams(window.location.search)
       : null;
+  const initialPlacementParam = urlParams?.get('placement');
+  const initialCollapsedParam = urlParams?.get('collapsed');
 
   const [initState, setInitState] = useState<InitiativeSyncState>({
     entries: [],
@@ -88,7 +90,7 @@ function FloatingHudApp() {
 
   const [playerId, setPlayerId] = useState<string>('obr-player');
   const [playerRole, setPlayerRole] = useState<'GM' | 'PLAYER'>('PLAYER');
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(initialCollapsedParam === '1');
   const [placement, setPlacement] = useState<HudPlacement>(
     initialPlacementParam === 'below-tabs' ? 'below-tabs' : 'right-of-tabs'
   );
@@ -240,11 +242,32 @@ function FloatingHudApp() {
     void publishState(next);
   };
 
+  const handleToggleCollapse = async () => {
+    const nextCollapsed = !collapsed;
+    setCollapsed(nextCollapsed);
+    if (!OBR.isAvailable || !OBR.isReady) return;
+
+    const vw = await OBR.viewport.getWidth().catch(() => 1280);
+    if (vw < 680 && placement === 'right-of-tabs') {
+      await openInitiativeHudPopover(
+        placement,
+        initState.entries.length,
+        nextCollapsed
+      );
+    } else {
+      await resizeInitiativeHudPopover(
+        initState.entries.length,
+        nextCollapsed,
+        vw
+      );
+    }
+  };
+
   const handleTogglePlacement = () => {
     const nextPlacement: HudPlacement =
       placement === 'right-of-tabs' ? 'below-tabs' : 'right-of-tabs';
     setPlacement(nextPlacement);
-    void openInitiativeHudPopover(nextPlacement, initState.entries.length);
+    void openInitiativeHudPopover(nextPlacement, initState.entries.length, collapsed);
   };
 
   const handleCloseHud = () => {
@@ -258,7 +281,7 @@ function FloatingHudApp() {
 
   return (
     <div
-      className={`w-full p-1 flex items-start bg-transparent ${
+      className={`w-full p-0.5 sm:p-1 flex items-start bg-transparent ${
         placement === 'below-tabs' ? 'justify-start' : 'justify-end'
       }`}
     >
@@ -272,7 +295,7 @@ function FloatingHudApp() {
         floating
         collapsed={collapsed}
         placement={placement}
-        onToggleCollapse={() => setCollapsed((prev) => !prev)}
+        onToggleCollapse={() => void handleToggleCollapse()}
         onEndTurn={handleEndTurn}
         onSelectTurn={handleSelectTurn}
         onTogglePlacement={handleTogglePlacement}

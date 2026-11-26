@@ -1,11 +1,15 @@
 import OBR, {
   buildLabel,
+  buildPath,
   buildShape,
   buildText,
+  Command,
   isLabel,
+  isPath,
   isShape,
   isText,
   Item,
+  PathCommand,
 } from '@owlbear-rodeo/sdk';
 import { PokemonSheet } from '../types/pokemon5e';
 import {
@@ -15,7 +19,13 @@ import {
 
 export const TOKEN_LINK_META_KEY = 'com.pokemon5e.character-sheet/token-link';
 
-export type OverlayRole = 'hp-bg' | 'hp-fill' | 'hp-label' | 'status-badge';
+export type OverlayRole =
+  | 'hp-bg'
+  | 'hp-fill'
+  | 'hp-label'
+  | 'status-badge'
+  | 'ac-shield'
+  | 'ac-text';
 
 interface TokenLinkMetadata {
   pokemonId: string;
@@ -208,6 +218,47 @@ async function runSyncPokemonTokenOverlay(
       y: bounds.min.y + Math.max(4, tokenHeight * 0.05),
     };
 
+    const acValue = Math.max(
+      0,
+      Math.floor(Number.isFinite(pokemon.ac) ? pokemon.ac : 10)
+    );
+    const acLabelText = String(acValue);
+    const shieldWidth = Math.max(
+      22,
+      Math.round(Math.min(safeDpi * 0.25, tokenWidth * 0.28))
+    );
+    const shieldHeight = Math.round(shieldWidth * 1.14);
+    const shieldStrokeWidth = Math.max(2, Math.round(shieldWidth * 0.08));
+    const shieldX = bounds.min.x + Math.max(2, Math.round(tokenWidth * 0.02));
+    const shieldY = bounds.min.y + Math.max(2, Math.round(tokenHeight * 0.02));
+    const shieldCommands: PathCommand[] = [
+      [Command.MOVE, shieldWidth * 0.5, 0],
+      [Command.LINE, shieldWidth * 0.96, shieldHeight * 0.12],
+      [Command.LINE, shieldWidth * 0.92, shieldHeight * 0.52],
+      [
+        Command.QUAD,
+        shieldWidth * 0.84,
+        shieldHeight * 0.82,
+        shieldWidth * 0.5,
+        shieldHeight,
+      ],
+      [
+        Command.QUAD,
+        shieldWidth * 0.16,
+        shieldHeight * 0.82,
+        shieldWidth * 0.08,
+        shieldHeight * 0.52,
+      ],
+      [Command.LINE, shieldWidth * 0.04, shieldHeight * 0.12],
+      [Command.CLOSE],
+    ];
+    const acTextHeight = Math.round(shieldHeight * 0.86);
+    const acTextY = shieldY + Math.round(shieldHeight * 0.05);
+    const acFontSize = Math.max(
+      10,
+      Math.round(shieldWidth * (acLabelText.length >= 3 ? 0.35 : 0.45))
+    );
+
     const baseZ = typeof token.zIndex === 'number' ? token.zIndex : 0;
 
     const useShared = canCreateShared && canUpdateShared && canDeleteShared;
@@ -350,6 +401,71 @@ async function runSyncPokemonTokenOverlay(
       );
     }
 
+    const existingAcShield = existingByRole.get('ac-shield');
+    if (existingAcShield && isPath(existingAcShield)) {
+      idsToUpdate.push(existingAcShield.id);
+    } else {
+      if (existingAcShield) {
+        await targetApi.deleteItems([existingAcShield.id]).catch(() => {});
+      }
+      itemsToAdd.push(
+        buildPath()
+          .name(`${pokemon.name} AC Shield`)
+          .commands(shieldCommands)
+          .fillColor('#0F172A')
+          .fillOpacity(0.95)
+          .strokeColor('#38BDF8')
+          .strokeOpacity(1)
+          .strokeWidth(shieldStrokeWidth)
+          .position({ x: shieldX, y: shieldY })
+          .attachedTo(tokenId)
+          .layer('ATTACHMENT')
+          .locked(true)
+          .disableHit(true)
+          .disableAttachmentBehavior(['ROTATION'])
+          .zIndex(baseZ + 4)
+          .metadata(makeMeta('ac-shield'))
+          .build()
+      );
+    }
+
+    const existingAcText = existingByRole.get('ac-text');
+    if (existingAcText && isText(existingAcText)) {
+      idsToUpdate.push(existingAcText.id);
+    } else {
+      if (existingAcText) {
+        await targetApi.deleteItems([existingAcText.id]).catch(() => {});
+      }
+      itemsToAdd.push(
+        buildText()
+          .name(`${pokemon.name} AC (${acLabelText})`)
+          .textType('PLAIN')
+          .plainText(acLabelText)
+          .width(shieldWidth)
+          .height(acTextHeight)
+          .fontFamily('JetBrains Mono, monospace')
+          .fontSize(acFontSize)
+          .fontWeight(700)
+          .lineHeight(1)
+          .textAlign('CENTER')
+          .textAlignVertical('MIDDLE')
+          .fillColor('#FFFFFF')
+          .fillOpacity(1)
+          .strokeColor('#090D12')
+          .strokeOpacity(1)
+          .strokeWidth(2)
+          .position({ x: shieldX, y: acTextY })
+          .attachedTo(tokenId)
+          .layer('ATTACHMENT')
+          .locked(true)
+          .disableHit(true)
+          .disableAttachmentBehavior(['ROTATION'])
+          .zIndex(baseZ + 5)
+          .metadata(makeMeta('ac-text'))
+          .build()
+      );
+    }
+
     const existingStatus = existingByRole.get('status-badge');
     if (hasStatus) {
       if (existingStatus && isLabel(existingStatus)) {
@@ -380,7 +496,7 @@ async function runSyncPokemonTokenOverlay(
             .locked(true)
             .disableHit(true)
             .disableAttachmentBehavior(['ROTATION'])
-            .zIndex(baseZ + 4)
+            .zIndex(baseZ + 6)
             .metadata(makeMeta('status-badge'))
             .build()
         );
@@ -422,12 +538,31 @@ async function runSyncPokemonTokenOverlay(
             draft.text.style.fontSize = labelFontSize;
             draft.position = { x: barX, y: barY };
             draft.zIndex = baseZ + 3;
+          } else if (meta.role === 'ac-shield' && isPath(draft)) {
+            draft.name = `${pokemon.name} AC Shield`;
+            draft.commands = shieldCommands;
+            draft.position = { x: shieldX, y: shieldY };
+            draft.style.fillColor = '#0F172A';
+            draft.style.fillOpacity = 0.95;
+            draft.style.strokeColor = '#38BDF8';
+            draft.style.strokeOpacity = 1;
+            draft.style.strokeWidth = shieldStrokeWidth;
+            draft.zIndex = baseZ + 4;
+          } else if (meta.role === 'ac-text' && isText(draft)) {
+            draft.name = `${pokemon.name} AC (${acLabelText})`;
+            draft.text.type = 'PLAIN';
+            draft.text.plainText = acLabelText;
+            draft.text.width = shieldWidth;
+            draft.text.height = acTextHeight;
+            draft.text.style.fontSize = acFontSize;
+            draft.position = { x: shieldX, y: acTextY };
+            draft.zIndex = baseZ + 5;
           } else if (meta.role === 'status-badge' && isLabel(draft)) {
             draft.name = `${pokemon.name} Status (${statusMeta.shortCode})`;
             draft.text.plainText = statusMeta.shortCode;
             draft.style.backgroundColor = statusMeta.solidHex;
             draft.position = statusPos;
-            draft.zIndex = baseZ + 4;
+            draft.zIndex = baseZ + 6;
           }
         }
       });

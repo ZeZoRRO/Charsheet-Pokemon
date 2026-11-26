@@ -184,12 +184,12 @@ export function InitiativeTurnStrip({
   if (entries.length === 0) {
     if (!floating) return null;
     return (
-      <div className="inline-flex items-center gap-2 bg-[#141A21]/95 border-2 border-[#090D12] px-2.5 py-1.5 shadow-xl">
-        <span className="font-display text-[10px] font-bold text-[#F6C445] uppercase">
+      <div className="inline-flex items-center gap-1.5 max-w-full bg-[#141A21]/95 border-2 border-[#090D12] px-2 py-1 shadow-xl">
+        <span className="font-mono tabular-nums text-[10px] font-bold text-[#F6C445] uppercase shrink-0">
           R{formattedRound}
         </span>
-        <span className="text-xs text-slate-300 whitespace-nowrap">
-          Menunggu roll Initiative...
+        <span className="text-[11px] sm:text-xs text-slate-300 truncate min-w-0">
+          {collapsed ? 'Idle' : 'Menunggu roll Initiative...'}
         </span>
         {onCloseHud && (
           <button
@@ -197,7 +197,7 @@ export function InitiativeTurnStrip({
             onClick={onCloseHud}
             title="Tutup Initiative HUD"
             aria-label="Tutup Initiative HUD"
-            className="p-0.5 text-slate-400 hover:text-white cursor-pointer"
+            className="p-0.5 text-slate-400 hover:text-white cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -208,7 +208,7 @@ export function InitiativeTurnStrip({
 
   if (collapsed) {
     return (
-      <div className="inline-flex items-center gap-1.5 bg-[#141A21]/95 border-2 border-[#090D12] px-2 py-1.5 shadow-2xl">
+      <div className="inline-flex items-center gap-1 sm:gap-1.5 max-w-full min-w-0 bg-[#141A21]/95 border-2 border-[#090D12] px-1.5 py-1 sm:px-2 sm:py-1.5 shadow-2xl">
         {onToggleCollapse && (
           <button
             type="button"
@@ -220,11 +220,11 @@ export function InitiativeTurnStrip({
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         )}
-        <span className="font-mono tabular-nums text-[10px] font-bold bg-[#F6C445] text-[#090D12] px-1.5 py-0.5 border border-[#090D12] shrink-0">
+        <span className="font-mono tabular-nums text-[10px] font-bold bg-[#F6C445] text-[#090D12] px-1 py-0.5 border border-[#090D12] shrink-0 leading-none">
           R{formattedRound}
         </span>
         {activeEntry && (
-          <span className="text-xs font-semibold text-white truncate max-w-[96px]">
+          <span className="hidden min-[142px]:inline text-[11px] sm:text-xs font-semibold text-white truncate min-w-0 flex-1">
             {activeEntry.characterName}
           </span>
         )}
@@ -237,7 +237,7 @@ export function InitiativeTurnStrip({
               ? 'Selesaikan giliran saat ini'
               : `Menunggu ${activeEntry?.playerName || 'player'} menyelesaikan giliran`
           }
-          className="gba-btn inline-flex items-center gap-1 px-2 py-1 text-[10px] font-display font-bold uppercase bg-[#D62839] hover:bg-[#E63946] disabled:opacity-45 disabled:cursor-not-allowed text-white cursor-pointer whitespace-nowrap shrink-0"
+          className="gba-btn inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 text-[10px] font-display font-bold uppercase bg-[#D62839] hover:bg-[#E63946] disabled:opacity-45 disabled:cursor-not-allowed text-white cursor-pointer whitespace-nowrap shrink-0 leading-none"
         >
           <CheckCircle2 className="w-3 h-3" />
           <span>End</span>
