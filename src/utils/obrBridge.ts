@@ -362,14 +362,32 @@ export async function setObrPopoverSize(
 
 export function getHudDimensions(
   entryCount: number,
-  collapsed = false
+  collapsed = false,
+  viewportWidth = 1280
 ): { width: number; height: number } {
+  const safeViewport = Math.max(280, Math.floor(viewportWidth || 1280));
+  const isMobile = safeViewport < 640;
+
   if (collapsed) {
-    return { width: 224, height: 52 };
+    return isMobile
+      ? { width: Math.min(216, safeViewport - 20), height: 50 }
+      : { width: 224, height: 50 };
   }
+
+  if (isMobile) {
+    const maxMobileWidth = Math.max(240, safeViewport - 20);
+    const visibleSlots = Math.min(5, Math.max(1, entryCount));
+    const idealWidth = 136 + visibleSlots * 54;
+    return {
+      width: Math.min(maxMobileWidth, Math.max(248, idealWidth)),
+      height: 96,
+    };
+  }
+
+  const maxDesktopWidth = Math.min(760, Math.max(320, safeViewport - 32));
   const visibleSlots = Math.min(7, Math.max(1, entryCount));
-  const width = Math.min(760, Math.max(320, 176 + visibleSlots * 82));
-  return { width, height: 146 };
+  const width = Math.min(maxDesktopWidth, Math.max(320, 176 + visibleSlots * 80));
+  return { width, height: safeViewport < 1024 ? 132 : 140 };
 }
 
 export async function isInitiativeHudOpen(): Promise<boolean> {
@@ -384,10 +402,15 @@ export async function isInitiativeHudOpen(): Promise<boolean> {
 
 export async function resizeInitiativeHudPopover(
   entryCount: number,
-  collapsed: boolean
+  collapsed: boolean,
+  viewportWidth?: number
 ): Promise<void> {
   if (!OBR.isAvailable || !OBR.isReady) return;
-  const { width, height } = getHudDimensions(entryCount, collapsed);
+  const resolvedViewport =
+    typeof viewportWidth === 'number' && viewportWidth > 0
+      ? viewportWidth
+      : await OBR.viewport.getWidth().catch(() => 1280);
+  const { width, height } = getHudDimensions(entryCount, collapsed, resolvedViewport);
   try {
     await Promise.all([
       OBR.popover.setWidth(HUD_POPOVER_ID, width),
@@ -405,8 +428,9 @@ export async function openInitiativeHudPopover(
   if (!OBR.isAvailable || !OBR.isReady) return false;
   try {
     const viewportWidth = await OBR.viewport.getWidth().catch(() => 1280);
-    const { width, height } = getHudDimensions(entryCount, false);
-    const useRightOfTabs = placement === 'right-of-tabs' && viewportWidth >= 700;
+    const { width, height } = getHudDimensions(entryCount, false, viewportWidth);
+    const isMobile = viewportWidth < 640;
+    const useRightOfTabs = placement === 'right-of-tabs' && viewportWidth >= 680;
 
     await OBR.popover.open({
       id: HUD_POPOVER_ID,
@@ -414,9 +438,11 @@ export async function openInitiativeHudPopover(
       width,
       height,
       anchorReference: 'POSITION',
-      anchorPosition: useRightOfTabs
-        ? { left: Math.max(380, viewportWidth - 14), top: 12 }
-        : { left: 16, top: 68 },
+      anchorPosition: isMobile
+        ? { left: 10, top: 58 }
+        : useRightOfTabs
+          ? { left: Math.max(380, viewportWidth - 14), top: 12 }
+          : { left: 16, top: 68 },
       anchorOrigin: { horizontal: 'LEFT', vertical: 'TOP' },
       transformOrigin: useRightOfTabs
         ? { horizontal: 'RIGHT', vertical: 'TOP' }

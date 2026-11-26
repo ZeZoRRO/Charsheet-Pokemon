@@ -10,7 +10,11 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { InitiativeEntry } from '../types/pokemon5e';
 import { HudPlacement } from '../utils/obrBridge';
-import { getPokemonArtworkUrl } from '../utils/pokemon5eRules';
+import {
+  getPokemonArtworkUrl,
+  getStatusConditionMeta,
+  isStatusConditionActive,
+} from '../utils/pokemon5eRules';
 import { PokeballIcon } from './PokemonAccessories';
 
 export interface InitiativeTurnStripProps {
@@ -69,6 +73,9 @@ function CombatantPortrait({
 }) {
   const src = getFallbackArtworkCandidate(entry);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => {
+    setFailedSrc(null);
+  }, [src]);
   const showImage = Boolean(src) && failedSrc !== src;
   const initials = entry.characterName
     .split(/\s+/)
@@ -145,13 +152,19 @@ export function InitiativeTurnStrip({
     const activeEl = container.querySelector<HTMLElement>(
       `[data-turn-card-index="${turnIndex}"]`
     );
-    if (activeEl) {
-      activeEl.scrollIntoView({
-        behavior: 'smooth',
-        inline: 'nearest',
-        block: 'nearest',
-      });
-    }
+    if (!activeEl) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const elRect = activeEl.getBoundingClientRect();
+    const targetLeft =
+      container.scrollLeft +
+      (elRect.left - containerRect.left) -
+      (container.clientWidth - elRect.width) / 2;
+
+    container.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: 'smooth',
+    });
   }, [turnIndex, entries.length]);
 
   useEffect(() => {
@@ -237,11 +250,11 @@ export function InitiativeTurnStrip({
     <div
       className={
         floating
-          ? 'inline-flex items-stretch gap-1.5 max-w-full select-none'
-          : 'flex items-stretch gap-2 w-full bg-[#10161D]/90 border-2 border-[#090D12] p-2 shadow-[inset_1px_1px_0_#243242]'
+          ? 'inline-flex items-stretch gap-1 sm:gap-1.5 w-full max-w-full select-none'
+          : 'flex items-stretch gap-1.5 sm:gap-2 w-full bg-[#10161D]/90 border border-[#253241] rounded-lg p-1.5 sm:p-2'
       }
     >
-      {/* Left Slanted Control Rail (inspired by reference HUD rail) */}
+      {/* Left Slanted Control Rail */}
       <div className="flex flex-col justify-between gap-1 shrink-0 py-0.5">
         <div className="flex flex-col gap-1">
           {onToggleCollapse ? (
@@ -250,13 +263,13 @@ export function InitiativeTurnStrip({
               onClick={onToggleCollapse}
               title="Ciutkan Initiative Strip"
               aria-label="Ciutkan Initiative Strip"
-              className="w-7 h-11 -skew-x-10 bg-[#B45309] hover:bg-[#D97706] border-2 border-[#090D12] shadow-[inset_1px_1px_0_rgba(255,255,255,0.28)] flex items-center justify-center text-white cursor-pointer"
+              className="w-6 h-8 sm:w-7 sm:h-11 -skew-x-10 bg-[#B45309] hover:bg-[#D97706] border-2 border-[#090D12] shadow-[inset_1px_1px_0_rgba(255,255,255,0.28)] flex items-center justify-center text-white cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4 skew-x-10" />
+              <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 skew-x-10" />
             </button>
           ) : (
-            <div className="w-7 h-9 -skew-x-10 bg-[#243242] border-2 border-[#090D12] flex items-center justify-center">
-              <span className="skew-x-10 font-mono text-[9px] font-bold text-[#F6C445]">
+            <div className="w-6 h-7 sm:w-7 sm:h-9 -skew-x-10 bg-[#243242] border-2 border-[#090D12] flex items-center justify-center">
+              <span className="skew-x-10 font-mono text-[8px] sm:text-[9px] font-bold text-[#F6C445]">
                 INIT
               </span>
             </div>
@@ -264,9 +277,9 @@ export function InitiativeTurnStrip({
 
           <div
             title={`Round ${round}`}
-            className="w-7 py-1 -skew-x-10 bg-[#1B2531] border-2 border-[#090D12] flex items-center justify-center"
+            className="w-6 py-0.5 sm:w-7 sm:py-1 -skew-x-10 bg-[#1B2531] border-2 border-[#090D12] flex items-center justify-center"
           >
-            <span className="skew-x-10 font-mono tabular-nums text-[10px] font-bold text-[#F6C445]">
+            <span className="skew-x-10 font-mono tabular-nums text-[9px] sm:text-[10px] font-bold text-[#F6C445]">
               R{formattedRound}
             </span>
           </div>
@@ -274,7 +287,7 @@ export function InitiativeTurnStrip({
 
         {/* Optional Floating HUD Controls (Placement & Close) */}
         {floating && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5 sm:gap-1">
             {onTogglePlacement && (
               <button
                 type="button"
@@ -285,7 +298,7 @@ export function InitiativeTurnStrip({
                     : 'Pindah HUD ke kanan tab'
                 }
                 aria-label="Ganti posisi Initiative HUD"
-                className="w-6 h-6 bg-[#18212C]/95 hover:bg-[#263547] border border-[#090D12] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+                className="hidden sm:flex w-6 h-6 bg-[#18212C]/95 hover:bg-[#263547] border border-[#090D12] items-center justify-center text-slate-300 hover:text-white cursor-pointer"
               >
                 <ArrowLeftRight className="w-3 h-3" />
               </button>
@@ -296,7 +309,7 @@ export function InitiativeTurnStrip({
                 onClick={onCloseHud}
                 title="Sembunyikan HUD"
                 aria-label="Sembunyikan HUD"
-                className="w-6 h-6 bg-[#18212C]/95 hover:bg-[#5E1A22] border border-[#090D12] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+                className="w-6 h-5 sm:h-6 bg-[#18212C]/95 hover:bg-[#5E1A22] border border-[#090D12] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -308,11 +321,13 @@ export function InitiativeTurnStrip({
       {/* Horizontal Slanted Portrait Strip */}
       <div
         ref={scrollRef}
-        className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar px-1.5 py-1"
+        className="flex-1 min-w-0 flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar px-1 sm:px-1.5 py-1"
       >
         {entries.map((entry, idx) => {
           const isTurn = idx === turnIndex;
           const isActed = Boolean(entry.hasActed);
+          const hasStatus = isStatusConditionActive(entry.statusCondition);
+          const statusMeta = getStatusConditionMeta(entry.statusCondition);
           const hp = parseHpRatio(entry.hpText);
           const isFainted = Boolean(hp && hp.current <= 0);
           const hpColor = hp
@@ -335,11 +350,13 @@ export function InitiativeTurnStrip({
               title={`${entry.characterName} (${entry.playerName}) · Init ${entry.initiative}${
                 entry.hpText ? ` · HP ${entry.hpText}` : ''
               }${entry.ac !== undefined ? ` · AC ${entry.ac}` : ''}${
-                isActed ? ' · DONE' : ''
-              }`}
-              className={`group relative shrink-0 w-[70px] sm:w-[76px] h-[104px] -skew-x-10 overflow-hidden border-2 transition-all text-left ${
-                canReorderOrJump ? 'cursor-pointer' : 'cursor-default'
-              } ${
+                hasStatus ? ` · ${statusMeta.label}` : ''
+              }${isActed ? ' · DONE' : ''}`}
+              className={`group relative shrink-0 -skew-x-10 overflow-hidden border-2 transition-all text-left ${
+                floating
+                  ? 'w-[48px] h-[72px] sm:w-[70px] sm:h-[100px]'
+                  : 'w-[58px] h-[86px] sm:w-[74px] sm:h-[104px]'
+              } ${canReorderOrJump ? 'cursor-pointer' : 'cursor-default'} ${
                 isTurn
                   ? 'border-[#F6C445] ring-1 ring-[#F6C445]/75 shadow-[0_0_12px_rgba(246,196,69,0.32)] -translate-y-0.5 z-10'
                   : isActed
@@ -358,7 +375,7 @@ export function InitiativeTurnStrip({
               {isTurn && (
                 <div
                   aria-hidden="true"
-                  className="absolute top-0 right-0 w-0 h-0 border-t-[15px] border-t-[#E63946] border-l-[15px] border-l-transparent z-20"
+                  className="absolute top-0 right-0 w-0 h-0 border-t-[12px] sm:border-t-[15px] border-t-[#E63946] border-l-[12px] sm:border-l-[15px] border-l-transparent z-20"
                 />
               )}
 
@@ -369,20 +386,35 @@ export function InitiativeTurnStrip({
                 </div>
               )}
 
+              {/* Active Status Condition Micro-Badge */}
+              {hasStatus && (
+                <div
+                  className={`absolute z-20 skew-x-10 px-1 py-[1px] border border-[#090D12] font-mono text-[7px] sm:text-[8px] font-bold leading-none shadow-sm ${
+                    isActed && !isTurn
+                      ? 'top-5 sm:top-6 left-1'
+                      : entry.visibility === 'hidden'
+                        ? 'top-1 left-6'
+                        : 'top-1 left-1'
+                  } ${statusMeta.solidBg} ${statusMeta.solidText}`}
+                >
+                  {statusMeta.shortCode}
+                </div>
+              )}
+
               {/* DONE Banner across top */}
               {isActed && !isTurn && (
-                <div className="absolute top-1.5 inset-x-0 z-20 bg-[#090D12]/90 py-0.5 text-center border-y border-[#334155]/70">
-                  <span className="block skew-x-10 font-mono text-[9px] font-bold tracking-widest text-slate-100">
+                <div className="absolute top-1 sm:top-1.5 inset-x-0 z-20 bg-[#090D12]/90 py-0.5 text-center border-y border-[#334155]/70">
+                  <span className="block skew-x-10 font-mono text-[8px] sm:text-[9px] font-bold tracking-wider sm:tracking-widest text-slate-100">
                     DONE
                   </span>
                 </div>
               )}
 
               {/* Bottom Scrim + Initiative Badge + Name */}
-              <div className="absolute inset-x-0 bottom-1.5 z-10 bg-gradient-to-t from-[#090D12] via-[#090D12]/80 to-transparent pt-5 pb-1 px-1.5">
-                <div className="skew-x-10 flex items-center justify-between gap-1">
+              <div className="absolute inset-x-0 bottom-1 sm:bottom-1.5 z-10 bg-gradient-to-t from-[#090D12] via-[#090D12]/80 to-transparent pt-3 sm:pt-5 pb-0.5 sm:pb-1 px-1 sm:px-1.5">
+                <div className="skew-x-10 flex items-center justify-between gap-0.5 sm:gap-1">
                   <span
-                    className={`inline-flex items-center px-1 py-0.5 font-mono tabular-nums text-[9px] font-bold leading-none border border-[#090D12] ${
+                    className={`inline-flex items-center px-1 py-[1px] sm:py-0.5 font-mono tabular-nums text-[8px] sm:text-[9px] font-bold leading-none border border-[#090D12] ${
                       isTurn
                         ? 'bg-[#F6C445] text-[#090D12]'
                         : 'bg-[#1D6B3B] text-white'
@@ -391,18 +423,18 @@ export function InitiativeTurnStrip({
                     ▲{entry.initiative}
                   </span>
                   {isTurn && (
-                    <span className="font-mono text-[8px] font-bold text-[#F6C445] uppercase tracking-tight">
+                    <span className="hidden sm:inline font-mono text-[8px] font-bold text-[#F6C445] uppercase tracking-tight">
                       TURN
                     </span>
                   )}
                 </div>
-                <div className="skew-x-10 mt-0.5 text-[10px] font-semibold text-white truncate drop-shadow-[0_1px_1px_#000]">
+                <div className="skew-x-10 mt-0.5 text-[9px] sm:text-[10px] font-semibold text-white truncate drop-shadow-[0_1px_1px_#000]">
                   {entry.characterName}
                 </div>
               </div>
 
               {/* Bottom HP / Status Track */}
-              <div className="absolute inset-x-0 bottom-0 h-1.5 bg-[#0B1016] border-t border-[#090D12] z-20">
+              <div className="absolute inset-x-0 bottom-0 h-1 sm:h-1.5 bg-[#0B1016] border-t border-[#090D12] z-20">
                 <div
                   className={`h-full ${hpColor} transition-all duration-150`}
                   style={{ width: `${hp ? hp.pct : 100}%` }}
@@ -414,12 +446,16 @@ export function InitiativeTurnStrip({
       </div>
 
       {/* Right Action Block: Active Turn Status + End Turn Button */}
-      <div className="shrink-0 flex flex-col justify-between items-stretch gap-1.5 pl-1 border-l border-[#233142]/70 py-0.5">
-        <div className="bg-[#141C25]/95 border-2 border-[#090D12] px-2 py-1 max-w-[126px]">
-          <div className="font-mono tabular-nums text-[9px] uppercase text-[#F6C445] leading-tight">
-            {isOwnerOfActive ? 'Giliran Kamu' : `Turn ${turnIndex + 1}/${entries.length}`}
+      <div
+        className={`shrink-0 flex flex-col justify-between items-stretch gap-1 sm:gap-1.5 pl-1 border-l border-[#233142]/70 py-0.5 ${
+          floating ? 'w-[86px] sm:w-[122px]' : 'w-[96px] sm:w-[132px]'
+        }`}
+      >
+        <div className="bg-[#141C25]/95 border border-[#253241] rounded px-1.5 py-0.5 sm:px-2 sm:py-1">
+          <div className="font-mono tabular-nums text-[8px] sm:text-[9px] uppercase text-[#F6C445] leading-tight truncate">
+            {isOwnerOfActive ? 'Giliranmu' : `T${turnIndex + 1}/${entries.length}`}
           </div>
-          <div className="text-[11px] font-bold text-white truncate leading-tight mt-0.5">
+          <div className="text-[10px] sm:text-[11px] font-bold text-white truncate leading-tight mt-0.5">
             {activeEntry?.characterName}
           </div>
         </div>
@@ -431,7 +467,7 @@ export function InitiativeTurnStrip({
               onClick={onPrevTurn}
               title="Giliran Sebelumnya"
               aria-label="Giliran Sebelumnya"
-              className="gba-btn px-1.5 py-2 bg-[#18222D] hover:bg-[#243242] text-slate-200 cursor-pointer"
+              className="gba-btn hidden sm:inline-flex px-1.5 py-2 bg-[#18222D] hover:bg-[#243242] text-slate-200 cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -445,14 +481,21 @@ export function InitiativeTurnStrip({
                 ? 'Tandai selesai & lanjut ke giliran berikutnya'
                 : `Menunggu ${activeEntry?.playerName || 'player lain'} menyelesaikan giliran`
             }
-            className={`gba-btn flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 font-display text-[10px] sm:text-[11px] font-bold uppercase whitespace-nowrap shrink-0 transition-colors ${
+            className={`gba-btn flex-1 inline-flex items-center justify-center gap-1 px-1.5 py-1.5 sm:px-2.5 sm:py-2 font-display text-[10px] sm:text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors ${
               canEndTurn
                 ? 'bg-[#D62839] hover:bg-[#E63946] text-white cursor-pointer'
                 : 'bg-[#1A232E] text-slate-400 opacity-70 cursor-not-allowed'
             }`}
           >
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            <span>{canEndTurn ? 'End Turn' : 'Wait'}</span>
+            <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+            {canEndTurn ? (
+              <>
+                <span className="sm:hidden">End</span>
+                <span className="hidden sm:inline">End Turn</span>
+              </>
+            ) : (
+              <span>Wait</span>
+            )}
           </button>
           {!floating && onNextTurn && (
             <button
@@ -460,7 +503,7 @@ export function InitiativeTurnStrip({
               onClick={onNextTurn}
               title="Lewati tanpa tanda DONE"
               aria-label="Giliran Berikutnya"
-              className="gba-btn px-1.5 py-2 bg-[#18222D] hover:bg-[#243242] text-slate-200 cursor-pointer"
+              className="gba-btn hidden sm:inline-flex px-1.5 py-2 bg-[#18222D] hover:bg-[#243242] text-slate-200 cursor-pointer"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>

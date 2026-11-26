@@ -18,7 +18,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { selectActiveCharacter, useCharacterStore } from '../store/useCharacterStore';
 import { InitiativeEntry } from '../types/pokemon5e';
 import {
@@ -28,9 +28,13 @@ import {
   openInitiativeHudPopover,
 } from '../utils/obrBridge';
 import {
+  STATUS_CONDITIONS,
   formatSignedModifier,
   getAbilityModifier,
   getPokemonArtworkUrl,
+  getStatusConditionMeta,
+  isStatusConditionActive,
+  normalizeStatusCondition,
 } from '../utils/pokemon5eRules';
 import { InitiativeTurnStrip } from './InitiativeTurnStrip';
 import { PixelCursor, PokeballIcon } from './PokemonAccessories';
@@ -45,6 +49,9 @@ function TablePortrait({
   isTrainer: boolean;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => {
+    setFailedSrc(null);
+  }, [src]);
   const showImg = Boolean(src) && failedSrc !== src;
 
   if (showImg && src) {
@@ -81,6 +88,7 @@ export function InitiativeTable() {
   const performRoll = useCharacterStore((s) => s.performRoll);
   const addManualInitiative = useCharacterStore((s) => s.addManualInitiative);
   const updateInitiativeScore = useCharacterStore((s) => s.updateInitiativeScore);
+  const updateInitiativeStatus = useCharacterStore((s) => s.updateInitiativeStatus);
   const removeInitiativeEntry = useCharacterStore((s) => s.removeInitiativeEntry);
   const setInitiativeTurnIndex = useCharacterStore((s) => s.setInitiativeTurnIndex);
   const nextInitiativeTurn = useCharacterStore((s) => s.nextInitiativeTurn);
@@ -110,6 +118,8 @@ export function InitiativeTable() {
 
   const [hudOpen, setHudOpen] = useState(false);
   const [hudPlacement, setHudPlacement] = useState<HudPlacement>('right-of-tabs');
+  const mainScrollRef = useRef<HTMLElement>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!saveNotice) return;
@@ -257,6 +267,7 @@ export function InitiativeTable() {
           ...entry,
           hpText: `${mon.hpCurrent}/${mon.hpMax}`,
           ac: mon.ac,
+          statusCondition: mon.statusCondition,
           avatarUrl:
             mon.avatarUrl || entry.avatarUrl || getPokemonArtworkUrl(mon.species),
         };
@@ -279,6 +290,7 @@ export function InitiativeTable() {
 
   const liveEntries = initiativeList.map(resolveLiveEntry);
   const activeTurnEntry = liveEntries[initiativeTurnIndex];
+  const activeTurnId = activeTurnEntry?.id ?? null;
   const formattedRound = String(initiativeRound).padStart(2, '0');
   const isOwnerOfActive = Boolean(
     activeTurnEntry &&
@@ -290,8 +302,73 @@ export function InitiativeTable() {
     activeTurnEntry && (obrState.role === 'GM' || isOwnerOfActive)
   );
 
+  useEffect(() => {
+    if (liveEntries.length === 0) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const tableScroll = tableScrollRef.current;
+      if (!tableScroll) return;
+
+      const candidates = tableScroll.querySelectorAll<HTMLElement>(
+        `[data-initiative-item-index="${initiativeTurnIndex}"]`
+      );
+      const activeEl = Array.from(candidates).find(
+        (el) => el.getClientRects().length > 0
+      );
+      if (!activeEl) return;
+
+      const containerRect = tableScroll.getBoundingClientRect();
+      const elRect = activeEl.getBoundingClientRect();
+
+      if (tableScroll.scrollHeight > tableScroll.clientHeight) {
+        const stickyHeader = tableScroll.querySelector<HTMLElement>('thead');
+        const headerHeight =
+          stickyHeader && stickyHeader.getClientRects().length > 0
+            ? stickyHeader.getBoundingClientRect().height
+            : 0;
+        const visibleHeight = Math.max(0, tableScroll.clientHeight - headerHeight);
+        const targetScrollTop =
+          tableScroll.scrollTop +
+          (elRect.top - containerRect.top - headerHeight) -
+          (visibleHeight - elRect.height) / 2;
+
+        tableScroll.scrollTo({
+          top: Math.max(0, targetScrollTop),
+          behavior: 'smooth',
+        });
+      }
+
+      const mainEl = mainScrollRef.current;
+      if (mainEl && mainEl.scrollHeight > mainEl.clientHeight) {
+        const mainRect = mainEl.getBoundingClientRect();
+        const isContainerOverflowing =
+          tableScroll.scrollHeight > tableScroll.clientHeight;
+        const checkRect = isContainerOverflowing ? containerRect : elRect;
+        const isOutOfView =
+          checkRect.top < mainRect.top + 8 ||
+          checkRect.bottom > mainRect.bottom - 8;
+
+        if (isOutOfView) {
+          const targetMainTop =
+            mainEl.scrollTop +
+            (elRect.top - mainRect.top) -
+            (mainEl.clientHeight - elRect.height) / 2;
+          mainEl.scrollTo({
+            top: Math.max(0, targetMainTop),
+            behavior: 'smooth',
+          });
+        }
+      }
+    });
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [initiativeTurnIndex, activeTurnId, liveEntries.length]);
+
   return (
-    <main className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6 pb-20 lg:pb-6 space-y-4 gba-canvas-bg">
+    <main
+      ref={mainScrollRef}
+      className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6 pb-20 lg:pb-6 space-y-4 gba-canvas-bg"
+    >
       {/* Header, Round Tracker & Turn Controls */}
       <section className="gba-panel p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -501,6 +578,25 @@ export function InitiativeTable() {
           </div>
         </div>
 
+        {/* Active Turn Status Reminder */}
+        {activeTurnEntry && isStatusConditionActive(activeTurnEntry.statusCondition) && (() => {
+          const activeStatus = getStatusConditionMeta(activeTurnEntry.statusCondition);
+          return (
+            <div
+              className={`px-3 py-2 rounded border text-xs flex flex-wrap items-center justify-between gap-2 ${activeStatus.badgeBg} ${activeStatus.badgeText} ${activeStatus.badgeBorder}`}
+            >
+              <div className="leading-snug">
+                <span className="font-mono text-[10px] font-bold uppercase mr-1.5 px-1.5 py-0.5 rounded bg-[#090D12]/50 border border-current/25">
+                  {activeStatus.shortCode}
+                </span>
+                <strong className="font-bold">{activeTurnEntry.characterName}</strong>{' '}
+                is <strong className="font-bold">{activeStatus.label}</strong>:{' '}
+                <span>{activeStatus.ruleSummary}</span>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Collapsible Add NPC / Wild Pokémon Form */}
         {showAddForm && (
           <form
@@ -677,16 +773,29 @@ export function InitiativeTable() {
         </section>
       ) : (
         <section className="gba-panel overflow-hidden">
-          {/* Mobile Vertical Card Stack (< md) */}
-          <div className="md:hidden divide-y divide-[#253241]">
-            {liveEntries.map((entry, idx) => {
-              const isTurn = idx === initiativeTurnIndex;
-              const isDone = Boolean(entry.hasActed) && !isTurn;
+          <div
+            ref={tableScrollRef}
+            className="max-h-[50vh] min-h-0 overflow-y-auto overflow-x-auto"
+          >
+            {/* Mobile Vertical Card Stack (< md) */}
+            <div className="md:hidden divide-y divide-[#253241]">
+              {liveEntries.map((entry, idx) => {
+                const isTurn = idx === initiativeTurnIndex;
+                const isDone = Boolean(entry.hasActed) && !isTurn;
+                const statusId = normalizeStatusCondition(entry.statusCondition);
+                const statusMeta = getStatusConditionMeta(entry.statusCondition);
+                const hasStatus = isStatusConditionActive(entry.statusCondition);
+                const canEditStatus =
+                  obrState.role === 'GM' ||
+                  !obrState.isAvailable ||
+                  entry.ownerId === obrState.playerId ||
+                  entry.ownerId === 'local-player';
 
-              return (
-                <div
-                  key={entry.id}
-                  className={`p-3 space-y-2.5 transition-colors ${
+                return (
+                  <div
+                    key={entry.id}
+                    data-initiative-item-index={idx}
+                    className={`p-3 space-y-2.5 transition-colors ${
                     isTurn
                       ? 'bg-[#2C3A28]'
                       : isDone
@@ -734,6 +843,14 @@ export function InitiativeTable() {
                           >
                             {entry.characterName}
                           </span>
+                          {hasStatus && (
+                            <span
+                              title={statusMeta.ruleSummary}
+                              className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold leading-none shrink-0 ${statusMeta.badgeBg} ${statusMeta.badgeText} ${statusMeta.badgeBorder}`}
+                            >
+                              {statusMeta.shortCode}
+                            </span>
+                          )}
                           {isDone && (
                             <span className="text-[11px] font-mono font-bold text-[#38D46A] shrink-0">
                               · DONE
@@ -759,7 +876,7 @@ export function InitiativeTable() {
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#253241]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#253241]">
                     <div className="flex items-center gap-2 font-mono tabular-nums text-xs">
                       {entry.hpText ? (
                         <span className="text-[#38D46A] font-semibold">
@@ -771,9 +888,33 @@ export function InitiativeTable() {
                       {entry.ac !== undefined && (
                         <span className="text-slate-300">· AC {entry.ac}</span>
                       )}
+                      {entry.characterId !== 'trainer' && canEditStatus && (
+                        <select
+                          aria-label={`Status condition for ${entry.characterName}`}
+                          value={statusId}
+                          onChange={(e) =>
+                            updateInitiativeStatus(entry.id, e.target.value)
+                          }
+                          className={`ml-1 rounded border px-1.5 py-1 text-[11px] font-sans font-medium cursor-pointer focus:outline-none ${
+                            hasStatus
+                              ? `${statusMeta.badgeBg} ${statusMeta.badgeText} ${statusMeta.badgeBorder}`
+                              : 'bg-[#11171E] border-[#253241] text-slate-300'
+                          }`}
+                        >
+                          {STATUS_CONDITIONS.map((st) => (
+                            <option
+                              key={st.id}
+                              value={st.id}
+                              className="bg-[#11171E] text-white"
+                            >
+                              {st.id === 'Healthy' ? 'No Status' : st.label}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                       <span className="text-[11px] text-slate-400 mr-0.5">Init</span>
                       <button
                         type="button"
@@ -810,12 +951,13 @@ export function InitiativeTable() {
           </div>
 
           {/* Desktop & Tablet Table (md+) */}
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden md:block">
             <table className="w-full border-collapse text-left">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-[#11171E] shadow-[0_2px_0_#090D12]">
                 <tr className="border-b-2 border-[#090D12] bg-[#11171E] font-display text-[10px] font-bold uppercase tracking-wider text-slate-300">
                   <th className="py-2.5 pl-3 pr-2 w-10 text-center">Turn</th>
                   <th className="py-2.5 px-2">Player &amp; Combatant</th>
+                  <th className="py-2.5 px-2 text-center whitespace-nowrap">Status</th>
                   <th className="py-2.5 px-2 text-right whitespace-nowrap">AC / HP</th>
                   <th className="py-2.5 px-2 text-right whitespace-nowrap">Init</th>
                   <th className="py-2.5 pl-1 pr-3 w-8 text-right">
@@ -827,10 +969,19 @@ export function InitiativeTable() {
                 {liveEntries.map((entry, idx) => {
                   const isTurn = idx === initiativeTurnIndex;
                   const isDone = Boolean(entry.hasActed) && !isTurn;
+                  const statusId = normalizeStatusCondition(entry.statusCondition);
+                  const statusMeta = getStatusConditionMeta(entry.statusCondition);
+                  const hasStatus = isStatusConditionActive(entry.statusCondition);
+                  const canEditStatus =
+                    obrState.role === 'GM' ||
+                    !obrState.isAvailable ||
+                    entry.ownerId === obrState.playerId ||
+                    entry.ownerId === 'local-player';
 
                   return (
                     <tr
                       key={entry.id}
+                      data-initiative-item-index={idx}
                       className={`transition-colors ${
                         isTurn
                           ? 'bg-[#2C3A28]'
@@ -894,6 +1045,46 @@ export function InitiativeTable() {
                             </div>
                           </div>
                         </div>
+                      </td>
+
+                      {/* Status Condition Badge / Selector */}
+                      <td className="py-2.5 px-2 text-center align-middle whitespace-nowrap">
+                        {entry.characterId === 'trainer' ? (
+                          <span className="text-slate-500 text-xs">—</span>
+                        ) : canEditStatus ? (
+                          <select
+                            aria-label={`Status condition for ${entry.characterName}`}
+                            title={hasStatus ? statusMeta.ruleSummary : 'Set status condition'}
+                            value={statusId}
+                            onChange={(e) =>
+                              updateInitiativeStatus(entry.id, e.target.value)
+                            }
+                            className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase cursor-pointer focus:outline-none ${
+                              hasStatus
+                                ? `${statusMeta.badgeBg} ${statusMeta.badgeText} ${statusMeta.badgeBorder}`
+                                : 'bg-[#11171E] border-[#253241] text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {STATUS_CONDITIONS.map((st) => (
+                              <option
+                                key={st.id}
+                                value={st.id}
+                                className="bg-[#11171E] text-white font-sans normal-case"
+                              >
+                                {st.id === 'Healthy' ? '— Healthy' : `${st.shortCode} · ${st.label}`}
+                              </option>
+                            ))}
+                          </select>
+                        ) : hasStatus ? (
+                          <span
+                            title={statusMeta.ruleSummary}
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold leading-none ${statusMeta.badgeBg} ${statusMeta.badgeText} ${statusMeta.badgeBorder}`}
+                          >
+                            {statusMeta.shortCode}
+                          </span>
+                        ) : (
+                          <span className="text-slate-500 text-xs">—</span>
+                        )}
                       </td>
 
                       {/* AC / HP */}
@@ -963,6 +1154,7 @@ export function InitiativeTable() {
                 })}
               </tbody>
             </table>
+          </div>
           </div>
         </section>
       )}

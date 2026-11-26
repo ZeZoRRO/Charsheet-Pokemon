@@ -18,6 +18,7 @@ import { selectActiveCharacter, useCharacterStore } from '../store/useCharacterS
 import { DieChip, RollCategory, RollEntry } from '../types/pokemon5e';
 import { parseDiceExpression } from '../utils/diceEngine';
 import { TYPE_STYLES, getRollCategoryLabel } from '../utils/pokemon5eRules';
+import { CustomModifierControl } from './CustomModifierControl';
 import { PokeballIcon } from './PokemonAccessories';
 
 interface RollLogPanelProps {
@@ -122,6 +123,7 @@ export function RollLogPanel({
   isFullWidth = false,
 }: RollLogPanelProps) {
   const rollMode = useCharacterStore((s) => s.rollMode);
+  const customRollModifier = useCharacterStore((s) => s.customRollModifier);
   const rollVisibility = useCharacterStore((s) => s.rollVisibility);
   const diceIntegrationMode = useCharacterStore((s) => s.diceIntegrationMode);
   const rollLog = useCharacterStore((s) => s.rollLog);
@@ -129,6 +131,7 @@ export function RollLogPanel({
   const activeChar = useCharacterStore(selectActiveCharacter);
 
   const setRollMode = useCharacterStore((s) => s.setRollMode);
+  const setCustomRollModifier = useCharacterStore((s) => s.setCustomRollModifier);
   const setRollVisibility = useCharacterStore((s) => s.setRollVisibility);
   const setDiceIntegrationMode = useCharacterStore((s) => s.setDiceIntegrationMode);
   const performRoll = useCharacterStore((s) => s.performRoll);
@@ -386,9 +389,9 @@ export function RollLogPanel({
 
           {showControlsInFull && (
             <div className="pt-2 border-t-2 border-[#090D12] space-y-3">
-              {/* Row 1: Roll Mode + Visibility + Engine */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <div className="gba-well grid grid-cols-3 gap-1 p-1">
+              {/* Row 1: Roll Mode + Custom Mod + Visibility + Engine */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="gba-well grid grid-cols-3 gap-1 p-1 flex-1 min-w-[175px]">
                   {(
                     [
                       { id: 'disadvantage', label: 'Disadv' },
@@ -415,7 +418,12 @@ export function RollLogPanel({
                   ))}
                 </div>
 
-                <div className="gba-well grid grid-cols-2 gap-1 p-1">
+                <CustomModifierControl
+                  value={customRollModifier}
+                  onChange={setCustomRollModifier}
+                />
+
+                <div className="gba-well grid grid-cols-2 gap-1 p-1 flex-1 min-w-[175px]">
                   <button
                     type="button"
                     onClick={() => setRollVisibility('visible')}
@@ -448,7 +456,7 @@ export function RollLogPanel({
                     setDiceIntegrationMode(e.target.value as 'internal' | 'obr-dice-plus')
                   }
                   aria-label="Dice Integration Mode"
-                  className="gba-well px-2.5 py-1.5 text-slate-100 text-xs"
+                  className="gba-well px-2.5 py-1.5 text-slate-100 text-xs flex-1 min-w-[180px]"
                 >
                   <option value="internal">WitchDice Engine + OBR Sync</option>
                   <option value="obr-dice-plus">WitchDice + Dice+ Broadcast</option>
@@ -671,32 +679,39 @@ export function RollLogPanel({
           </div>
         </div>
 
-        {/* Advantage / Normal / Disadvantage Segmented Toggle */}
-        <div className="gba-well grid grid-cols-3 gap-1 p-1">
-          {(
-            [
-              { id: 'disadvantage', label: 'Disadv' },
-              { id: 'normal', label: 'Normal' },
-              { id: 'advantage', label: 'Adv' },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setRollMode(opt.id)}
-              className={`py-1 text-xs font-semibold cursor-pointer transition-colors ${
-                rollMode === opt.id
-                  ? opt.id === 'advantage'
-                    ? 'bg-[#267347] text-white'
-                    : opt.id === 'disadvantage'
-                      ? 'bg-[#A66316] text-white'
-                      : 'bg-[#2A394A] text-white'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+        {/* Advantage / Normal / Disadvantage + Custom Modifier */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="gba-well flex-1 grid grid-cols-3 gap-0.5 p-1 min-w-[155px]">
+            {(
+              [
+                { id: 'disadvantage', label: 'Disadv' },
+                { id: 'normal', label: 'Normal' },
+                { id: 'advantage', label: 'Adv' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRollMode(opt.id)}
+                className={`py-1 text-xs font-semibold cursor-pointer transition-colors ${
+                  rollMode === opt.id
+                    ? opt.id === 'advantage'
+                      ? 'bg-[#267347] text-white'
+                      : opt.id === 'disadvantage'
+                        ? 'bg-[#A66316] text-white'
+                        : 'bg-[#2A394A] text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <CustomModifierControl
+            value={customRollModifier}
+            onChange={setCustomRollModifier}
+          />
         </div>
 
         {/* Visible / Hidden Toggle */}

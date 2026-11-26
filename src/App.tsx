@@ -1,3 +1,4 @@
+import OBR from '@owlbear-rodeo/sdk';
 import { CheckCircle2, History, ListOrdered, ScrollText, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AddPokemonModal } from './components/AddPokemonModal';
@@ -14,6 +15,7 @@ import {
   subscribeCrossFrameInitiative,
 } from './utils/initiativePersistence';
 import { initObrBridge } from './utils/obrBridge';
+import { syncAllLinkedPokemonTokens } from './utils/obrTokenSync';
 import { getRollCategoryLabel } from './utils/pokemon5eRules';
 
 export default function App() {
@@ -103,6 +105,39 @@ export default function App() {
     republishInitiativeToRoomIfNeeded,
     flushInitiativeBackup,
   ]);
+
+  // Sync linked Pokémon token overlays when Owlbear scene is ready or changes
+  useEffect(() => {
+    if (!obrState.isAvailable || !obrState.isReady) return;
+    let cancelled = false;
+
+    const syncWhenReady = async () => {
+      try {
+        const ready = await OBR.scene.isReady();
+        if (!cancelled && ready) {
+          await syncAllLinkedPokemonTokens(
+            useCharacterStore.getState().party.pokemon
+          );
+        }
+      } catch {
+        // Ignore if scene API is temporarily unavailable
+      }
+    };
+
+    void syncWhenReady();
+    const unsubscribe = OBR.scene.onReadyChange((ready) => {
+      if (!cancelled && ready) {
+        void syncAllLinkedPokemonTokens(
+          useCharacterStore.getState().party.pokemon
+        );
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [obrState.isAvailable, obrState.isReady]);
 
   // Track unread rolls when History tab is not currently open on < xl viewports
   useEffect(() => {

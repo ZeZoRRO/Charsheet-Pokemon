@@ -18,7 +18,11 @@ import {
   TrainerItem,
   TrainerSheet,
 } from '../types/pokemon5e';
-import { executeRoll, RollRequest } from '../utils/diceEngine';
+import {
+  executeRoll,
+  isD20RollCategoryOrFormula,
+  RollRequest,
+} from '../utils/diceEngine';
 import {
   buildDefaultEncounterTitle,
   MAX_SAVED_ENCOUNTERS,
@@ -32,6 +36,11 @@ import {
   syncInitiativeToObr,
   syncPlayerInitiativeBackupToObr,
 } from '../utils/obrBridge';
+import {
+  clearPokemonTokenOverlay,
+  syncAllLinkedPokemonTokens,
+  syncPokemonTokenOverlay,
+} from '../utils/obrTokenSync';
 import {
   addInventoryItemToPoke5e,
   findPoke5eCatalogItem,
@@ -95,25 +104,41 @@ function upsertInitiativeFromRoll(
 
   let hpText: string | undefined;
   let ac: number | undefined;
+  let statusCondition: string | undefined;
   let avatarUrl: string | undefined;
   const existing = state.initiativeList.find((e) => e.id === entryId);
+  const speciesFallback =
+    roll.characterId !== 'trainer'
+      ? getPokemonArtworkUrl(
+          roll.characterName
+            .replace(/^wild\s+/i, '')
+            .replace(/\s+#?\d+$/, '')
+            .trim()
+        )
+      : undefined;
+
   if (roll.source === 'local') {
     if (roll.characterId === 'trainer') {
       hpText = `${state.party.trainer.hpCurrent}/${state.party.trainer.hpMax}`;
       ac = state.party.trainer.ac;
-      avatarUrl = state.party.trainer.avatarUrl;
+      avatarUrl = state.party.trainer.avatarUrl || roll.avatarUrl || existing?.avatarUrl;
     } else {
       const mon = state.party.pokemon.find((p) => p.id === roll.characterId);
       if (mon) {
         hpText = `${mon.hpCurrent}/${mon.hpMax}`;
         ac = mon.ac;
-        avatarUrl = mon.avatarUrl || getPokemonArtworkUrl(mon.species);
+        statusCondition = mon.statusCondition;
+        avatarUrl =
+          mon.avatarUrl || roll.avatarUrl || existing?.avatarUrl || getPokemonArtworkUrl(mon.species);
+      } else {
+        avatarUrl = roll.avatarUrl || existing?.avatarUrl || speciesFallback;
       }
     }
   } else {
-    hpText = existing?.hpText;
-    ac = existing?.ac;
-    avatarUrl = existing?.avatarUrl;
+    hpText = roll.hpText ?? existing?.hpText;
+    ac = roll.ac ?? existing?.ac;
+    statusCondition = roll.statusCondition ?? existing?.statusCondition;
+    avatarUrl = roll.avatarUrl || existing?.avatarUrl || speciesFallback;
   }
 
   const nextEntry: InitiativeEntry = {
@@ -128,6 +153,7 @@ function upsertInitiativeFromRoll(
     visibility: roll.visibility,
     hpText,
     ac,
+    statusCondition,
     avatarUrl,
     hasActed: existing?.hasActed ?? false,
     isNpc: false,
@@ -177,6 +203,7 @@ function isRemoteInitiativeEquivalent(
       a.avatarUrl !== b.avatarUrl ||
       a.hpText !== b.hpText ||
       a.ac !== b.ac ||
+      (a.statusCondition || 'Healthy') !== (b.statusCondition || 'Healthy') ||
       a.updatedAt !== b.updatedAt
     ) {
       return false;
@@ -273,6 +300,7 @@ interface CharacterStoreState {
   party: PartyWorkspace;
   activeCharacterId: 'trainer' | string;
   rollMode: RollMode;
+  customRollModifier: number;
   rollVisibility: RollVisibility;
   diceIntegrationMode: DiceIntegrationMode;
   rollLog: RollEntry[];
@@ -289,6 +317,7 @@ interface CharacterStoreState {
   // Selection & Controls
   setActiveCharacter: (id: 'trainer' | string) => void;
   setRollMode: (mode: RollMode) => void;
+  setCustomRollModifier: (modifier: number) => void;
   setRollVisibility: (vis: RollVisibility) => void;
   setDiceIntegrationMode: (mode: DiceIntegrationMode) => void;
   setObrState: (obrState: ObrState) => void;
@@ -312,6 +341,8 @@ interface CharacterStoreState {
   updatePokemon: (id: string, patch: Partial<PokemonSheet>) => void;
   removePokemon: (id: string) => void;
   adjustHp: (characterId: 'trainer' | string, delta: number) => void;
+  linkPokemonToken: (pokemonId: string, tokenId: string, tokenName: string) => void;
+  unlinkPokemonToken: (pokemonId: string) => void;
 
   // Move CRUD
   addMove: (pokemonId: string, move: Omit<Move, 'id'>) => void;
@@ -352,6 +383,7 @@ interface CharacterStoreState {
     avatarUrl?: string;
   }) => void;
   updateInitiativeScore: (id: string, initiative: number) => void;
+  updateInitiativeStatus: (id: string, statusCondition: string) => void;
   removeInitiativeEntry: (id: string) => void;
   setInitiativeTurnIndex: (index: number) => void;
   nextInitiativeTurn: () => void;
@@ -382,6 +414,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
       party: createStarterParty(),
       activeCharacterId: 'trainer',
       rollMode: 'normal',
+      customRollModifier: 0,
       rollVisibility: 'visible',
       diceIntegrationMode: 'internal',
       rollLog: [],
@@ -405,6 +438,10 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
       setActiveCharacter: (id) => set({ activeCharacterId: id }),
       setRollMode: (rollMode) => set({ rollMode }),
+      setCustomRollModifier: (modifier) =>
+        set({
+          customRollModifier: Math.max(-99, Math.min(99, Math.trunc(modifier) || 0)),
+        }),
       setRollVisibility: (rollVisibility) => set({ rollVisibility }),
       setDiceIntegrationMode: (diceIntegrationMode) => set({ diceIntegrationMode }),
       setObrState: (obrState) => set({ obrState }),
@@ -1033,17 +1070,66 @@ export const useCharacterStore = create<CharacterStoreState>()(
         return true;
       },
 
-      updatePokemon: (id, patch) =>
-        set((state) => ({
-          party: {
-            ...state.party,
-            pokemon: state.party.pokemon.map((p) =>
-              p.id === id ? { ...p, ...patch, id, kind: 'pokemon' } : p
-            ),
-          },
-        })),
+      updatePokemon: (id, patch) => {
+        const now = new Date().toISOString();
+        let syncedInitiative = false;
+        set((state) => {
+          const myOwnerId = state.obrState.playerId || 'local-player';
+          const nextPokemon = state.party.pokemon.map((p) =>
+            p.id === id ? { ...p, ...patch, id, kind: 'pokemon' as const } : p
+          );
+          let nextInit = state.initiativeList;
+          if (patch.statusCondition !== undefined || patch.ac !== undefined) {
+            nextInit = state.initiativeList.map((entry) => {
+              if (
+                !entry.isNpc &&
+                entry.characterId === id &&
+                (entry.ownerId === myOwnerId || entry.ownerId === 'local-player')
+              ) {
+                syncedInitiative = true;
+                return {
+                  ...entry,
+                  ...(patch.statusCondition !== undefined
+                    ? { statusCondition: patch.statusCondition }
+                    : {}),
+                  ...(patch.ac !== undefined ? { ac: patch.ac } : {}),
+                  updatedAt: now,
+                };
+              }
+              return entry;
+            });
+          }
 
-      removePokemon: (id) =>
+          return {
+            party: {
+              ...state.party,
+              pokemon: nextPokemon,
+            },
+            ...(syncedInitiative
+              ? { initiativeList: nextInit, initiativeUpdatedAt: now }
+              : {}),
+          };
+        });
+        if (syncedInitiative) {
+          persistAllInitiativeLayers(get());
+        }
+        if (
+          patch.hpCurrent !== undefined ||
+          patch.hpMax !== undefined ||
+          patch.tempHp !== undefined ||
+          patch.statusCondition !== undefined ||
+          patch.name !== undefined ||
+          patch.linkedTokenId !== undefined
+        ) {
+          const updatedMon = get().party.pokemon.find((p) => p.id === id);
+          if (updatedMon?.linkedTokenId) {
+            void syncPokemonTokenOverlay(updatedMon);
+          }
+        }
+      },
+
+      removePokemon: (id) => {
+        const targetMon = get().party.pokemon.find((p) => p.id === id);
         set((state) => {
           const remaining = state.party.pokemon.filter((p) => p.id !== id);
           const nextActive =
@@ -1055,7 +1141,11 @@ export const useCharacterStore = create<CharacterStoreState>()(
               pokemon: remaining,
             },
           };
-        }),
+        });
+        if (targetMon?.linkedTokenId) {
+          void clearPokemonTokenOverlay(targetMon.linkedTokenId, id);
+        }
+      },
 
       adjustHp: (characterId, delta) => {
         const now = new Date().toISOString();
@@ -1106,6 +1196,70 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
         if (syncedInitiative) {
           persistAllInitiativeLayers(get());
+        }
+        if (characterId !== 'trainer') {
+          const updatedMon = get().party.pokemon.find((p) => p.id === characterId);
+          if (updatedMon?.linkedTokenId) {
+            void syncPokemonTokenOverlay(updatedMon);
+          }
+        }
+      },
+
+      linkPokemonToken: (pokemonId, tokenId, tokenName) => {
+        const prevPokemon = get().party.pokemon.find((p) => p.id === pokemonId);
+        const oldTokenId = prevPokemon?.linkedTokenId;
+
+        set((state) => ({
+          party: {
+            ...state.party,
+            pokemon: state.party.pokemon.map((p) => {
+              if (p.id === pokemonId) {
+                return {
+                  ...p,
+                  linkedTokenId: tokenId,
+                  linkedTokenName: tokenName.trim() || 'Token',
+                };
+              }
+              if (p.linkedTokenId === tokenId) {
+                return {
+                  ...p,
+                  linkedTokenId: undefined,
+                  linkedTokenName: undefined,
+                };
+              }
+              return p;
+            }),
+          },
+        }));
+
+        if (oldTokenId && oldTokenId !== tokenId) {
+          void clearPokemonTokenOverlay(oldTokenId, pokemonId);
+        }
+        const updatedMon = get().party.pokemon.find((p) => p.id === pokemonId);
+        if (updatedMon?.linkedTokenId) {
+          void syncPokemonTokenOverlay(updatedMon);
+        }
+      },
+
+      unlinkPokemonToken: (pokemonId) => {
+        const target = get().party.pokemon.find((p) => p.id === pokemonId);
+        const oldTokenId = target?.linkedTokenId;
+        set((state) => ({
+          party: {
+            ...state.party,
+            pokemon: state.party.pokemon.map((p) =>
+              p.id === pokemonId
+                ? {
+                    ...p,
+                    linkedTokenId: undefined,
+                    linkedTokenName: undefined,
+                  }
+                : p
+            ),
+          },
+        }));
+        if (oldTokenId) {
+          void clearPokemonTokenOverlay(oldTokenId, pokemonId);
         }
       },
 
@@ -1172,23 +1326,66 @@ export const useCharacterStore = create<CharacterStoreState>()(
           },
         })),
 
-      longRestParty: () =>
-        set((state) => ({
-          party: {
-            trainer: {
-              ...state.party.trainer,
-              hpCurrent: state.party.trainer.hpMax,
-              tempHp: 0,
+      longRestParty: () => {
+        const now = new Date().toISOString();
+        let syncedInitiative = false;
+        set((state) => {
+          const myOwnerId = state.obrState.playerId || 'local-player';
+          const nextTrainer = {
+            ...state.party.trainer,
+            hpCurrent: state.party.trainer.hpMax,
+            tempHp: 0,
+          };
+          const nextPokemon = state.party.pokemon.map((p) => ({
+            ...p,
+            hpCurrent: p.hpMax,
+            tempHp: 0,
+            statusCondition: 'Healthy',
+            moves: p.moves.map((m) => ({ ...m, ppCurrent: m.ppMax })),
+          }));
+
+          const updatedInit = state.initiativeList.map((entry) => {
+            if (
+              !entry.isNpc &&
+              (entry.ownerId === myOwnerId || entry.ownerId === 'local-player')
+            ) {
+              if (entry.characterId === 'trainer') {
+                syncedInitiative = true;
+                return {
+                  ...entry,
+                  hpText: `${nextTrainer.hpCurrent}/${nextTrainer.hpMax}`,
+                  updatedAt: now,
+                };
+              }
+              const mon = nextPokemon.find((p) => p.id === entry.characterId);
+              if (mon) {
+                syncedInitiative = true;
+                return {
+                  ...entry,
+                  hpText: `${mon.hpCurrent}/${mon.hpMax}`,
+                  statusCondition: 'Healthy',
+                  updatedAt: now,
+                };
+              }
+            }
+            return entry;
+          });
+
+          return {
+            party: {
+              trainer: nextTrainer,
+              pokemon: nextPokemon,
             },
-            pokemon: state.party.pokemon.map((p) => ({
-              ...p,
-              hpCurrent: p.hpMax,
-              tempHp: 0,
-              statusCondition: 'Healthy',
-              moves: p.moves.map((m) => ({ ...m, ppCurrent: m.ppMax })),
-            })),
-          },
-        })),
+            ...(syncedInitiative
+              ? { initiativeList: updatedInit, initiativeUpdatedAt: now }
+              : {}),
+          };
+        });
+        if (syncedInitiative) {
+          persistAllInitiativeLayers(get());
+        }
+        void syncAllLinkedPokemonTokens(get().party.pokemon);
+      },
 
       replaceParty: (workspace, source = 'json') =>
         set((state) => {
@@ -1207,7 +1404,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
           };
         }),
 
-      updatePartyFromImport: (workspace, source = 'link') =>
+      updatePartyFromImport: (workspace, source = 'link') => {
         set((state) => {
           const prevTrainer = state.party.trainer;
           const nextTrainer: TrainerSheet = {
@@ -1262,6 +1459,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
                   incoming.proficiencyOverride ?? existing.proficiencyOverride,
                 notes: incoming.notes.trim() ? incoming.notes : existing.notes,
                 avatarUrl: incoming.avatarUrl || existing.avatarUrl,
+                linkedTokenId: incoming.linkedTokenId ?? existing.linkedTokenId,
+                linkedTokenName: incoming.linkedTokenName ?? existing.linkedTokenName,
               };
             });
 
@@ -1283,7 +1482,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
               source
             ),
           };
-        }),
+        });
+        void syncAllLinkedPokemonTokens(get().party.pokemon);
+      },
 
       loadSavedTrainer: (profileId) =>
         set((state) => {
@@ -1310,20 +1511,61 @@ export const useCharacterStore = create<CharacterStoreState>()(
         }),
 
       performRoll: (req) => {
-        const { rollMode, rollVisibility, obrState, diceIntegrationMode } = get();
-        const entry = executeRoll({
+        const {
+          rollMode,
+          customRollModifier,
+          rollVisibility,
+          obrState,
+          diceIntegrationMode,
+          party,
+        } = get();
+        const shouldApplyCustomMod =
+          customRollModifier !== 0 &&
+          isD20RollCategoryOrFormula(req.category, req.diceExpression);
+
+        const rawEntry = executeRoll({
           ...req,
           rollMode,
+          customModifier: shouldApplyCustomMod ? customRollModifier : undefined,
           visibility: rollVisibility,
           rollerName: obrState.playerName || 'Local Trainer',
           ownerId: obrState.playerId || 'local-player',
         });
+
+        let entry = rawEntry;
+        if (rawEntry.category === 'initiative') {
+          if (rawEntry.characterId === 'trainer') {
+            entry = {
+              ...rawEntry,
+              avatarUrl: party.trainer.avatarUrl,
+              hpText: `${party.trainer.hpCurrent}/${party.trainer.hpMax}`,
+              ac: party.trainer.ac,
+            };
+          } else {
+            const mon = party.pokemon.find((p) => p.id === rawEntry.characterId);
+            if (mon) {
+              entry = {
+                ...rawEntry,
+                avatarUrl: mon.avatarUrl || getPokemonArtworkUrl(mon.species),
+                hpText: `${mon.hpCurrent}/${mon.hpMax}`,
+                ac: mon.ac,
+                statusCondition: mon.statusCondition,
+              };
+            } else {
+              entry = {
+                ...rawEntry,
+                avatarUrl: getPokemonArtworkUrl(rawEntry.characterName),
+              };
+            }
+          }
+        }
 
         const now = new Date().toISOString();
         set((state) => {
           const initiativePatch = upsertInitiativeFromRoll(state, entry);
           return {
             rollLog: [entry, ...state.rollLog].slice(0, 120),
+            ...(shouldApplyCustomMod ? { customRollModifier: 0 } : {}),
             ...(initiativePatch ?? {}),
             ...(initiativePatch && entry.visibility === 'visible'
               ? { initiativeUpdatedAt: now }
@@ -1493,6 +1735,48 @@ export const useCharacterStore = create<CharacterStoreState>()(
           };
         });
         persistAllInitiativeLayers(get());
+      },
+
+      updateInitiativeStatus: (id, statusCondition) => {
+        const now = new Date().toISOString();
+        set((state) => {
+          const myOwnerId = state.obrState.playerId || 'local-player';
+          let targetCharacterId: string | null = null;
+
+          const updatedInit = state.initiativeList.map((entry) => {
+            if (entry.id !== id) return entry;
+            if (
+              !entry.isNpc &&
+              entry.characterId !== 'trainer' &&
+              (entry.ownerId === myOwnerId || entry.ownerId === 'local-player')
+            ) {
+              targetCharacterId = entry.characterId;
+            }
+            return { ...entry, statusCondition, updatedAt: now };
+          });
+
+          const updatedPokemon = targetCharacterId
+            ? state.party.pokemon.map((p) =>
+                p.id === targetCharacterId ? { ...p, statusCondition } : p
+              )
+            : state.party.pokemon;
+
+          return {
+            initiativeList: updatedInit,
+            initiativeUpdatedAt: now,
+            ...(targetCharacterId
+              ? { party: { ...state.party, pokemon: updatedPokemon } }
+              : {}),
+          };
+        });
+        persistAllInitiativeLayers(get());
+        const syncedPokemon = get().party.pokemon.find((p) => {
+          const entry = get().initiativeList.find((e) => e.id === id);
+          return entry && !entry.isNpc && p.id === entry.characterId;
+        });
+        if (syncedPokemon?.linkedTokenId) {
+          void syncPokemonTokenOverlay(syncedPokemon);
+        }
       },
 
       removeInitiativeEntry: (id) => {
@@ -1922,8 +2206,29 @@ export const useCharacterStore = create<CharacterStoreState>()(
             ? []
             : state.initiativeList.filter((e) => e.visibility === 'hidden');
 
-          const merged = sortInitiativeEntries([...remote.entries, ...localHidden]);
-          const remoteActiveId = remote.entries[remote.turnIndex]?.id;
+          const prevById = new Map(state.initiativeList.map((e) => [e.id, e]));
+          const normalizedRemote = remote.entries.map((entry) => {
+            const prev = prevById.get(entry.id);
+            const speciesFallback =
+              entry.characterId !== 'trainer'
+                ? getPokemonArtworkUrl(
+                    entry.characterName
+                      .replace(/^wild\s+/i, '')
+                      .replace(/\s+#?\d+$/, '')
+                      .trim()
+                  )
+                : undefined;
+            return {
+              ...entry,
+              avatarUrl: entry.avatarUrl || prev?.avatarUrl || speciesFallback,
+              hpText: entry.hpText ?? prev?.hpText,
+              ac: entry.ac ?? prev?.ac,
+              statusCondition: entry.statusCondition ?? prev?.statusCondition,
+            };
+          });
+
+          const merged = sortInitiativeEntries([...normalizedRemote, ...localHidden]);
+          const remoteActiveId = normalizedRemote[remote.turnIndex]?.id;
 
           let nextTurnIndex = 0;
           if (merged.length > 0) {

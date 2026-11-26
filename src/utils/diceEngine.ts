@@ -21,6 +21,8 @@ export interface RollRequest {
   diceExpression?: string;
   /** Flat modifier applied to roll */
   modifier?: number;
+  /** Temporary one-shot custom modifier (e.g. Helping Hand) applied to d20 rolls */
+  customModifier?: number;
   /** Optional itemized breakdown parts e.g. ["DEX(+4)", "Prof(+3)"] */
   modifierParts?: string[];
   moveType?: PokemonType;
@@ -372,9 +374,33 @@ function joinSignedSegments(segments: Array<{ sign: 1 | -1; text: string }>): st
     .join(' ');
 }
 
+export function isD20RollCategoryOrFormula(
+  category: RollCategory,
+  diceExpression?: string
+): boolean {
+  if (category !== 'damage' && category !== 'custom') {
+    return true;
+  }
+  if (category !== 'custom') return false;
+
+  const parsedCustom = parseDiceExpression((diceExpression || '1d20').trim());
+  return (
+    Boolean(parsedCustom.isValid) &&
+    parsedCustom.terms.length === 1 &&
+    parsedCustom.terms[0].sign === 1 &&
+    parsedCustom.terms[0].count === 1 &&
+    parsedCustom.terms[0].sides === 20 &&
+    parsedCustom.terms[0].multiplier === 1 &&
+    !parsedCustom.terms[0].keepDrop &&
+    !parsedCustom.terms[0].reroll &&
+    !parsedCustom.terms[0].explode
+  );
+}
+
 export function executeRoll(req: RollRequest): RollEntry {
   const timestamp = new Date().toISOString();
   const baseMod = req.modifier ?? 0;
+  const customMod = Math.trunc(req.customModifier ?? 0);
   const parts = req.modifierParts ? [...req.modifierParts] : [];
 
   const parsedCustom =
@@ -397,9 +423,8 @@ export function executeRoll(req: RollRequest): RollEntry {
 
   // D20 checks (Ability, Save, Skill, Attack, Initiative, or plain 1d20 Custom)
   if ((req.category !== 'damage' && req.category !== 'custom') || isPlainSingleD20Custom) {
-    const effectiveMod = isPlainSingleD20Custom
-      ? baseMod + parsedCustom!.flatBonus
-      : baseMod;
+    const formulaFlat = isPlainSingleD20Custom ? parsedCustom!.flatBonus : 0;
+    const effectiveMod = baseMod + formulaFlat + customMod;
 
     const d1 = rollSingleDie(20);
     const d2 = effectiveRollMode === 'normal' ? null : rollSingleDie(20);
@@ -439,14 +464,28 @@ export function executeRoll(req: RollRequest): RollEntry {
       { sign: 1, text: dieText },
     ];
 
+    if (formulaFlat !== 0) {
+      segments.push({
+        sign: formulaFlat < 0 ? -1 : 1,
+        text: String(Math.abs(formulaFlat)),
+      });
+    }
+
     if (parts.length > 0) {
       for (const p of parts) {
         segments.push({ sign: 1, text: p });
       }
-    } else if (effectiveMod !== 0) {
+    } else if (baseMod !== 0) {
       segments.push({
-        sign: effectiveMod < 0 ? -1 : 1,
-        text: String(Math.abs(effectiveMod)),
+        sign: baseMod < 0 ? -1 : 1,
+        text: String(Math.abs(baseMod)),
+      });
+    }
+
+    if (customMod !== 0) {
+      segments.push({
+        sign: 1,
+        text: `Mod(${formatSignedModifier(customMod)})`,
       });
     }
 
@@ -479,7 +518,7 @@ export function executeRoll(req: RollRequest): RollEntry {
       isCrit,
       isFumble,
       moveType: req.moveType,
-      dexMod: req.category === 'initiative' ? effectiveMod : undefined,
+      dexMod: req.category === 'initiative' ? baseMod : undefined,
       source: 'local',
     };
   }

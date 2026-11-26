@@ -5,6 +5,7 @@ import {
   Move,
   PartyWorkspace,
   PokemonSheet,
+  PokemonStatusCondition,
   PokemonType,
   RollCategory,
   SavingThrowProficiencies,
@@ -948,3 +949,160 @@ export function createStarterParty(): PartyWorkspace {
     ],
   };
 }
+
+export interface StatusConditionMeta {
+  id: PokemonStatusCondition;
+  label: string;
+  shortCode: string;
+  hex: string;
+  solidHex: string;
+  badgeBg: string;
+  badgeText: string;
+  badgeBorder: string;
+  solidBg: string;
+  solidText: string;
+  endOfTurnDamage: boolean;
+  ruleSummary: string;
+}
+
+export const STATUS_CONDITIONS: StatusConditionMeta[] = [
+  {
+    id: 'Healthy',
+    label: 'Healthy',
+    shortCode: 'OK',
+    hex: '#38D46A',
+    solidHex: '#1F6A44',
+    badgeBg: 'bg-emerald-500/15',
+    badgeText: 'text-emerald-300',
+    badgeBorder: 'border-emerald-500/35',
+    solidBg: 'bg-[#1F6A44]',
+    solidText: 'text-white',
+    endOfTurnDamage: false,
+    ruleSummary: 'No active status condition.',
+  },
+  {
+    id: 'Burn',
+    label: 'Burn',
+    shortCode: 'BRN',
+    hex: '#F97316',
+    solidHex: '#C2410C',
+    badgeBg: 'bg-orange-500/20',
+    badgeText: 'text-orange-200',
+    badgeBorder: 'border-orange-500/50',
+    solidBg: 'bg-[#C2410C]',
+    solidText: 'text-white',
+    endOfTurnDamage: true,
+    ruleSummary:
+      'Takes Fire damage equal to Proficiency Bonus at the end of its turn · Disadvantage on STR & melee attack rolls.',
+  },
+  {
+    id: 'Paralysis',
+    label: 'Paralysis',
+    shortCode: 'PAR',
+    hex: '#EAB308',
+    solidHex: '#A16207',
+    badgeBg: 'bg-yellow-500/20',
+    badgeText: 'text-yellow-200',
+    badgeBorder: 'border-yellow-500/50',
+    solidBg: 'bg-[#A16207]',
+    solidText: 'text-white',
+    endOfTurnDamage: false,
+    ruleSummary:
+      'Speed halved · Disadvantage on DEX saves · Roll 1d4 before acting (on 1, paralyzed and cannot take actions).',
+  },
+  {
+    id: 'Poison',
+    label: 'Poison',
+    shortCode: 'PSN',
+    hex: '#A855F7',
+    solidHex: '#7E22CE',
+    badgeBg: 'bg-purple-500/20',
+    badgeText: 'text-purple-200',
+    badgeBorder: 'border-purple-500/50',
+    solidBg: 'bg-[#7E22CE]',
+    solidText: 'text-white',
+    endOfTurnDamage: true,
+    ruleSummary:
+      'Takes Poison damage equal to Proficiency Bonus at the end of its turn · Disadvantage on attack rolls & ability checks.',
+  },
+  {
+    id: 'Sleep',
+    label: 'Sleep',
+    shortCode: 'SLP',
+    hex: '#818CF8',
+    solidHex: '#4338CA',
+    badgeBg: 'bg-indigo-500/20',
+    badgeText: 'text-indigo-200',
+    badgeBorder: 'border-indigo-400/50',
+    solidBg: 'bg-[#4338CA]',
+    solidText: 'text-white',
+    endOfTurnDamage: false,
+    ruleSummary:
+      'Incapacitated & unable to move or act · Automatically wakes on taking damage or succeeding a save.',
+  },
+  {
+    id: 'Frozen',
+    label: 'Frozen',
+    shortCode: 'FRZ',
+    hex: '#38BDF8',
+    solidHex: '#0369A1',
+    badgeBg: 'bg-sky-500/20',
+    badgeText: 'text-sky-200',
+    badgeBorder: 'border-sky-400/50',
+    solidBg: 'bg-[#0369A1]',
+    solidText: 'text-white',
+    endOfTurnDamage: false,
+    ruleSummary:
+      'Incapacitated & speed becomes 0 · Thaws on taking Fire damage or succeeding a STR check.',
+  },
+  {
+    id: 'Confused',
+    label: 'Confused',
+    shortCode: 'CNF',
+    hex: '#EC4899',
+    solidHex: '#BE185D',
+    badgeBg: 'bg-pink-500/20',
+    badgeText: 'text-pink-200',
+    badgeBorder: 'border-pink-500/50',
+    solidBg: 'bg-[#BE185D]',
+    solidText: 'text-white',
+    endOfTurnDamage: false,
+    ruleSummary:
+      'Roll 1d8 at start of turn to determine erratic movement/action; ends on a save or after duration.',
+  },
+];
+
+export const ACTIVE_STATUS_CONDITIONS = STATUS_CONDITIONS.filter(
+  (s) => s.id !== 'Healthy'
+);
+
+export function normalizeStatusCondition(
+  raw?: string | null
+): PokemonStatusCondition {
+  const cleaned = (raw || '').trim().toLowerCase();
+  if (!cleaned || cleaned === 'healthy' || cleaned === 'none' || cleaned === 'ok' || cleaned === '-') {
+    return 'Healthy';
+  }
+  if (cleaned.includes('burn') || cleaned === 'brn') return 'Burn';
+  if (cleaned.includes('para') || cleaned === 'par') return 'Paralysis';
+  if (cleaned.includes('poison') || cleaned === 'psn' || cleaned === 'tox') return 'Poison';
+  if (cleaned.includes('sleep') || cleaned.includes('asleep') || cleaned === 'slp') return 'Sleep';
+  if (cleaned.includes('froz') || cleaned.includes('freez') || cleaned === 'frz') return 'Frozen';
+  if (cleaned.includes('confus') || cleaned === 'cnf') return 'Confused';
+  return 'Healthy';
+}
+
+export function getStatusConditionMeta(
+  raw?: string | null
+): StatusConditionMeta {
+  const normalized = normalizeStatusCondition(raw);
+  return (
+    STATUS_CONDITIONS.find((item) => item.id === normalized) ??
+    STATUS_CONDITIONS[0]
+  );
+}
+
+export function isStatusConditionActive(raw?: string | null): boolean {
+  return normalizeStatusCondition(raw) !== 'Healthy';
+}
+

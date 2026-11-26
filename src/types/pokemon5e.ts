@@ -97,6 +97,15 @@ export interface Move {
   description: string;
 }
 
+export type PokemonStatusCondition =
+  | 'Healthy'
+  | 'Burn'
+  | 'Paralysis'
+  | 'Poison'
+  | 'Sleep'
+  | 'Frozen'
+  | 'Confused';
+
 export interface PokemonSheet {
   id: string;
   kind: 'pokemon';
@@ -130,6 +139,8 @@ export interface PokemonSheet {
   statusCondition: string;
   notes: string;
   avatarUrl?: string;
+  linkedTokenId?: string;
+  linkedTokenName?: string;
 }
 
 export type TrainerItemCategory =
@@ -243,6 +254,10 @@ export interface RollEntry {
   isFumble: boolean;
   moveType?: PokemonType;
   dexMod?: number;
+  avatarUrl?: string;
+  hpText?: string;
+  ac?: number;
+  statusCondition?: string;
   source: 'local' | 'obr-remote';
 }
 
@@ -258,6 +273,7 @@ export interface InitiativeEntry {
   visibility: RollVisibility;
   hpText?: string;
   ac?: number;
+  statusCondition?: string;
   avatarUrl?: string;
   hasActed?: boolean;
   isNpc?: boolean;

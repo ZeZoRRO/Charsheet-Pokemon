@@ -1,4 +1,4 @@
-import { Check, Dices, Edit3, Eye, EyeOff, Heart, RotateCcw, Shield, User, Zap } from 'lucide-react';
+import { Check, Dices, Edit3, Eye, EyeOff, Heart, Link2, RefreshCw, RotateCcw, Shield, Unlink, User, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { selectActiveCharacter, useCharacterStore } from '../store/useCharacterStore';
 import {
@@ -14,6 +14,7 @@ import {
   ABILITY_LABELS,
   POKEMON_TYPES,
   SKILL_ABILITY_MAP,
+  STATUS_CONDITIONS,
   TYPE_STYLES,
   formatSignedModifier,
   getAbilityModifier,
@@ -25,8 +26,19 @@ import {
   getProficiencyBonus,
   getSavingThrowModifier,
   getSkillModifier,
+  getStatusConditionMeta,
+  isStatusConditionActive,
+  normalizeStatusCondition,
 } from '../utils/pokemon5eRules';
+import {
+  getSceneTokenPresence,
+  getSelectedMapTokenInfo,
+  MapSelectionTokenState,
+  subscribeTokenSelectionAndScene,
+  syncPokemonTokenOverlay,
+} from '../utils/obrTokenSync';
 import { AbilityGrid } from './AbilityGrid';
+import { CustomModifierControl } from './CustomModifierControl';
 import { MovesPanel } from './MovesPanel';
 import {
   LeagueBadgeIcon,
@@ -58,9 +70,14 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
   const adjustMovePp = useCharacterStore((s) => s.adjustMovePp);
   const performRoll = useCharacterStore((s) => s.performRoll);
   const rollMode = useCharacterStore((s) => s.rollMode);
+  const customRollModifier = useCharacterStore((s) => s.customRollModifier);
   const rollVisibility = useCharacterStore((s) => s.rollVisibility);
   const setRollMode = useCharacterStore((s) => s.setRollMode);
+  const setCustomRollModifier = useCharacterStore((s) => s.setCustomRollModifier);
   const setRollVisibility = useCharacterStore((s) => s.setRollVisibility);
+  const obrState = useCharacterStore((s) => s.obrState);
+  const linkPokemonToken = useCharacterStore((s) => s.linkPokemonToken);
+  const unlinkPokemonToken = useCharacterStore((s) => s.unlinkPokemonToken);
 
   const [isEditing, setIsEditing] = useState(false);
   const [hpDeltaInput, setHpDeltaInput] = useState('5');
@@ -68,8 +85,17 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
   const [mobileSubTab, setMobileSubTab] = useState<MobileSectionTab>(
     activeChar.kind === 'pokemon' ? 'moves' : 'stats'
   );
+  const [selectionState, setSelectionState] = useState<MapSelectionTokenState>({
+    sceneReady: false,
+    status: 'unavailable',
+    count: 0,
+  });
+  const [tokenInScene, setTokenInScene] = useState<boolean | null>(null);
+  const [tokenNotice, setTokenNotice] = useState<string | null>(null);
+  const [isSyncingToken, setIsSyncingToken] = useState(false);
 
   const isPokemon = activeChar.kind === 'pokemon';
+  const linkedTokenId = isPokemon ? activeChar.linkedTokenId : undefined;
 
   // Keep mobile sub-tab valid when switching between Trainer and Pokémon
   useEffect(() => {
@@ -82,6 +108,49 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
     });
   }, [activeChar.id, isPokemon]);
 
+  useEffect(() => {
+    setTokenNotice(null);
+  }, [activeChar.id]);
+
+  useEffect(() => {
+    if (!tokenNotice) return;
+    const timer = window.setTimeout(() => setTokenNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [tokenNotice]);
+
+  useEffect(() => {
+    if (!isPokemon || !obrState.isAvailable || !obrState.isReady) {
+      setTokenInScene(null);
+      return;
+    }
+
+    let cancelled = false;
+    const refreshTokenStatus = async () => {
+      const info = await getSelectedMapTokenInfo();
+      if (!cancelled) {
+        setSelectionState(info);
+      }
+      if (linkedTokenId) {
+        const presence = await getSceneTokenPresence([linkedTokenId]);
+        if (!cancelled) {
+          setTokenInScene(presence ? presence.has(linkedTokenId) : null);
+        }
+      } else if (!cancelled) {
+        setTokenInScene(null);
+      }
+    };
+
+    void refreshTokenStatus();
+    const unsubscribe = subscribeTokenSelectionAndScene(() => {
+      void refreshTokenStatus();
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [isPokemon, obrState.isAvailable, obrState.isReady, linkedTokenId]);
+
   const portraitUrl =
     activeChar.avatarUrl?.trim() ||
     (isPokemon ? getPokemonArtworkUrl(activeChar.species) : undefined);
@@ -89,6 +158,13 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
   const profBonus = getProficiencyBonus(activeChar.level, activeChar.proficiencyOverride);
   const stabValue = isPokemon ? getPokemonStabValue(activeChar) : 0;
   const initBonus = getAbilityModifier(activeChar.abilities.dex);
+  const currentStatusId = isPokemon
+    ? normalizeStatusCondition(activeChar.statusCondition)
+    : 'Healthy';
+  const currentStatusMeta = getStatusConditionMeta(
+    isPokemon ? activeChar.statusCondition : 'Healthy'
+  );
+  const hasActiveStatus = isPokemon && isStatusConditionActive(activeChar.statusCondition);
 
   const primaryTypeHex = isPokemon
     ? TYPE_STYLES[activeChar.types[0] ?? 'Normal'].hex
@@ -269,6 +345,54 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
     adjustHp(activeChar.id, sign * val);
   };
 
+  const handleLinkMapToken = async () => {
+    if (!isPokemon) return;
+    setTokenNotice(null);
+    const info = await getSelectedMapTokenInfo();
+    setSelectionState(info);
+
+    if (info.status === 'unavailable' || info.status === 'scene-not-ready') {
+      setTokenNotice('Buka scene peta Owlbear Rodeo terlebih dahulu.');
+      return;
+    }
+    if (info.status === 'empty') {
+      setTokenNotice('Klik 1 token di peta Owlbear terlebih dahulu, lalu tekan Link.');
+      return;
+    }
+    if (info.status === 'multiple') {
+      setTokenNotice(`Terpilih ${info.count} item. Pilih hanya 1 token di peta.`);
+      return;
+    }
+    if (info.status === 'non-token' || !info.tokenId) {
+      setTokenNotice('Item yang dipilih bukan token peta yang valid.');
+      return;
+    }
+
+    linkPokemonToken(activeChar.id, info.tokenId, info.tokenName || 'Token');
+    setTokenInScene(true);
+  };
+
+  const handleRefreshMapToken = async () => {
+    if (!isPokemon || !activeChar.linkedTokenId) return;
+    setIsSyncingToken(true);
+    setTokenNotice(null);
+    try {
+      const res = await syncPokemonTokenOverlay(activeChar);
+      if (!res.ok) {
+        if (res.reason === 'missing-token') {
+          setTokenInScene(false);
+          setTokenNotice('Token tidak ditemukan di scene peta saat ini.');
+        } else if (res.reason === 'scene-not-ready') {
+          setTokenNotice('Scene peta belum siap.');
+        }
+      } else {
+        setTokenInScene(true);
+      }
+    } finally {
+      setIsSyncingToken(false);
+    }
+  };
+
   const togglePokemonType = (mon: PokemonSheet, targetType: PokemonType) => {
     if (mon.types.includes(targetType)) {
       if (mon.types.length > 1) {
@@ -363,61 +487,73 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
   );
 
   return (
-    <main className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6 pb-20 lg:pb-6 space-y-3.5 sm:space-y-4 gba-canvas-bg">
-      {/* Compact Roll Mode & Visibility Bar for Mobile & Medium Popover (< xl) */}
-      <div className="xl:hidden flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#253241]">
-        <div className="gba-well inline-flex items-center gap-0.5 p-0.5">
-          {(
-            [
-              { id: 'disadvantage', label: 'Disadv' },
-              { id: 'normal', label: 'Normal' },
-              { id: 'advantage', label: 'Adv' },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setRollMode(opt.id)}
-              className={`min-h-[36px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 rounded text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                rollMode === opt.id
-                  ? opt.id === 'advantage'
-                    ? 'bg-[#267347] text-white'
-                    : opt.id === 'disadvantage'
-                      ? 'bg-[#A66316] text-white'
-                      : 'bg-[#2A394A] text-white'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+    <div className="flex-1 min-w-0 w-full flex flex-col min-h-0 overflow-hidden gba-canvas-bg">
+      {/* Frozen Roll Mode, Custom Modifier & Visibility Bar for Mobile & Medium Popover (< xl) */}
+      <div className="xl:hidden shrink-0 z-20 bg-[#17202A]/95 backdrop-blur-sm border-b border-[#2B3949] px-3 sm:px-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="gba-well inline-flex items-center gap-0.5 p-0.5 shrink-0">
+            {(
+              [
+                { id: 'disadvantage', label: 'Disadv' },
+                { id: 'normal', label: 'Normal' },
+                { id: 'advantage', label: 'Adv' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRollMode(opt.id)}
+                className={`min-h-[34px] sm:min-h-0 px-2.5 py-1 rounded text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  rollMode === opt.id
+                    ? opt.id === 'advantage'
+                      ? 'bg-[#267347] text-white'
+                      : opt.id === 'disadvantage'
+                        ? 'bg-[#A66316] text-white'
+                        : 'bg-[#2A394A] text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            setRollVisibility(rollVisibility === 'visible' ? 'hidden' : 'visible')
-          }
-          className={`gba-btn min-h-[36px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-1 text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
-            rollVisibility === 'hidden'
-              ? 'bg-[#5B328A] text-white'
-              : 'bg-[#1E2833] text-slate-200 hover:bg-[#273442]'
-          }`}
-          title="Toggle Visible vs Hidden (GM + Roller only)"
-        >
-          {rollVisibility === 'hidden' ? (
-            <>
-              <EyeOff className="w-3.5 h-3.5" />
-              <span>GM Only</span>
-            </>
-          ) : (
-            <>
-              <Eye className="w-3.5 h-3.5" />
-              <span>All &amp; GM</span>
-            </>
-          )}
-        </button>
+          <div className="flex items-center gap-1.5 ml-auto shrink-0">
+            <CustomModifierControl
+              value={customRollModifier}
+              onChange={setCustomRollModifier}
+              compact
+            />
+
+            <button
+              type="button"
+              onClick={() =>
+                setRollVisibility(rollVisibility === 'visible' ? 'hidden' : 'visible')
+              }
+              className={`gba-btn min-h-[34px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
+                rollVisibility === 'hidden'
+                  ? 'bg-[#5B328A] text-white'
+                  : 'bg-[#1E2833] text-slate-200 hover:bg-[#273442]'
+              }`}
+              title="Toggle Visible vs Hidden (GM + Roller only)"
+            >
+              {rollVisibility === 'hidden' ? (
+                <>
+                  <EyeOff className="w-3.5 h-3.5" />
+                  <span>GM Only</span>
+                </>
+              ) : (
+                <>
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>All &amp; GM</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
       </div>
+
+      <main className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6 pb-20 lg:pb-6 space-y-3.5 sm:space-y-4">
 
       {/* Character Summary Hero Card */}
       <section
@@ -488,6 +624,13 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                         <span className={TYPE_STYLES[t].text}>{t}</span>
                       </span>
                     ))}
+                  </span>
+                )}
+                {hasActiveStatus && (
+                  <span
+                    className={`inline-flex items-center px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold uppercase tracking-wider ${currentStatusMeta.badgeBg} ${currentStatusMeta.badgeText} ${currentStatusMeta.badgeBorder}`}
+                  >
+                    {currentStatusMeta.shortCode} · {currentStatusMeta.label}
                   </span>
                 )}
               </div>
@@ -627,14 +770,19 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                 </div>
                 <div>
                   <label className="block text-xs text-slate-300 mb-1">Status</label>
-                  <input
-                    type="text"
-                    value={activeChar.statusCondition}
+                  <select
+                    value={currentStatusId}
                     onChange={(e) =>
                       updatePokemon(activeChar.id, { statusCondition: e.target.value })
                     }
                     className="gba-well w-full px-2.5 py-1.5 text-xs text-white"
-                  />
+                  >
+                    {STATUS_CONDITIONS.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.id === 'Healthy' ? 'Healthy (None)' : `${st.label} (${st.shortCode})`}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -836,6 +984,166 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                 />
               </div>
             </>
+          )}
+        </section>
+      )}
+
+      {/* Pokémon Status Condition Quick Tracker */}
+      {isPokemon && (
+        <section className="gba-panel px-3 py-2.5 sm:px-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-display text-[11px] font-bold uppercase tracking-wider text-slate-300 shrink-0">
+              Status Condition
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {STATUS_CONDITIONS.map((cond) => {
+                const isSelected = currentStatusId === cond.id;
+                return (
+                  <button
+                    key={cond.id}
+                    type="button"
+                    onClick={() =>
+                      updatePokemon(activeChar.id, {
+                        statusCondition:
+                          cond.id !== 'Healthy' && isSelected ? 'Healthy' : cond.id,
+                      })
+                    }
+                    title={cond.ruleSummary}
+                    aria-pressed={isSelected}
+                    className={`min-h-[34px] sm:min-h-0 px-2 py-1 rounded border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      isSelected
+                        ? `${cond.solidBg} ${cond.solidText} border-white/25 shadow-sm`
+                        : 'bg-[#11171E] border-[#253241] text-slate-300 hover:text-white hover:border-slate-500'
+                    }`}
+                  >
+                    <span className="font-mono text-[10px] font-bold">
+                      {cond.id === 'Healthy' ? 'Healthy' : cond.shortCode}
+                    </span>
+                    {cond.id !== 'Healthy' && (
+                      <span className="hidden sm:inline ml-1 font-sans font-medium">
+                        {cond.label}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {hasActiveStatus && (
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded border text-xs ${currentStatusMeta.badgeBg} ${currentStatusMeta.badgeText} ${currentStatusMeta.badgeBorder}`}
+            >
+              <span className="leading-snug">
+                <strong className="font-bold">{currentStatusMeta.label}:</strong>{' '}
+                {currentStatusMeta.endOfTurnDamage
+                  ? `Takes ${profBonus} ${currentStatusMeta.id === 'Burn' ? 'Fire' : 'Poison'} damage (Prof +${profBonus}) at end of turn · ${
+                      currentStatusMeta.id === 'Burn'
+                        ? 'Disadvantage on STR & melee attacks.'
+                        : 'Disadvantage on attacks & ability checks.'
+                    }`
+                  : currentStatusMeta.ruleSummary}
+              </span>
+
+              {currentStatusMeta.endOfTurnDamage && (
+                <button
+                  type="button"
+                  onClick={() => adjustHp(activeChar.id, -profBonus)}
+                  className="gba-btn px-2.5 py-1 text-[11px] font-semibold bg-[#10161D]/90 hover:bg-[#19232E] text-white cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Apply -{profBonus} HP
+                </button>
+              )}
+            </div>
+          )}
+
+          {obrState.isAvailable && (
+            <div className="pt-2 border-t border-[#253241] space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0 text-xs">
+                  <Link2
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      activeChar.linkedTokenId ? 'text-[#38BDF8]' : 'text-slate-400'
+                    }`}
+                  />
+                  {activeChar.linkedTokenId ? (
+                    <span className="text-slate-200 truncate">
+                      Token:{' '}
+                      <strong className="text-white font-semibold">
+                        {activeChar.linkedTokenName || 'Map Token'}
+                      </strong>
+                      {tokenInScene === false && (
+                        <span className="ml-1.5 text-[#F6C445]">
+                          (tidak ditemukan di scene ini)
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-slate-300 truncate">
+                      {selectionState.status === 'ready' && selectionState.tokenName
+                        ? `Terpilih di peta: ${selectionState.tokenName}`
+                        : selectionState.status === 'multiple'
+                          ? `${selectionState.count} item terpilih — pilih 1 token`
+                          : 'Pilih 1 token di peta lalu tekan Link'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {activeChar.linkedTokenId ? (
+                    <>
+                      {selectionState.status === 'ready' &&
+                        selectionState.tokenId &&
+                        selectionState.tokenId !== activeChar.linkedTokenId && (
+                          <button
+                            type="button"
+                            onClick={() => void handleLinkMapToken()}
+                            title={`Pindahkan link ke ${selectionState.tokenName || 'token terpilih'}`}
+                            className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-[#1B4B72] hover:bg-[#225D8D] text-white cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <Link2 className="w-3.5 h-3.5" />
+                            <span>Relink</span>
+                          </button>
+                        )}
+                      <button
+                        type="button"
+                        onClick={() => void handleRefreshMapToken()}
+                        disabled={isSyncingToken}
+                        title="Sinkronkan ulang HP & Status ke token peta"
+                        className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-[#1B242E] hover:bg-[#253240] text-slate-200 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${isSyncingToken ? 'animate-spin' : ''}`}
+                        />
+                        <span className="hidden sm:inline">Sync</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => unlinkPokemonToken(activeChar.id)}
+                        title="Lepas link token dari Pokémon ini"
+                        className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-[#3A1B22] hover:bg-[#52232D] text-rose-200 cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Unlink className="w-3.5 h-3.5" />
+                        <span>Unlink</span>
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleLinkMapToken()}
+                      className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-[#1B4B72] hover:bg-[#225D8D] text-white cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      <span>Link Token</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {tokenNotice && (
+                <p className="text-xs text-[#F6C445] leading-snug">{tokenNotice}</p>
+              )}
+            </div>
           )}
         </section>
       )}
@@ -1084,6 +1392,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
 
         {notesElement}
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -197,7 +197,17 @@ function FloatingHudApp() {
 
   useEffect(() => {
     if (!OBR.isAvailable || !OBR.isReady) return;
-    void resizeInitiativeHudPopover(initState.entries.length, collapsed);
+    let active = true;
+    const syncSize = async () => {
+      const vw = await OBR.viewport.getWidth().catch(() => 1280);
+      if (active) {
+        void resizeInitiativeHudPopover(initState.entries.length, collapsed, vw);
+      }
+    };
+    void syncSize();
+    return () => {
+      active = false;
+    };
   }, [initState.entries.length, collapsed]);
 
   const publishState = useCallback(async (next: InitiativeSyncState) => {
@@ -247,7 +257,11 @@ function FloatingHudApp() {
   };
 
   return (
-    <div className="p-1 flex justify-end items-start bg-transparent">
+    <div
+      className={`w-full p-1 flex items-start bg-transparent ${
+        placement === 'below-tabs' ? 'justify-start' : 'justify-end'
+      }`}
+    >
       <InitiativeTurnStrip
         entries={initState.entries}
         turnIndex={initState.turnIndex}

@@ -1,7 +1,11 @@
-import { Minus, Plus, Shield, Sparkles, Trash2, User } from 'lucide-react';
+import { Link2, Minus, Plus, Shield, Sparkles, Trash2, User } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useCharacterStore } from '../store/useCharacterStore';
-import { TYPE_STYLES } from '../utils/pokemon5eRules';
+import {
+  TYPE_STYLES,
+  getStatusConditionMeta,
+  isStatusConditionActive,
+} from '../utils/pokemon5eRules';
 import { LeagueBadgeIcon, PixelCursor, PokeballIcon } from './PokemonAccessories';
 
 interface PartySidebarProps {
@@ -27,6 +31,7 @@ export function PartySidebar({
   const adjustHp = useCharacterStore((s) => s.adjustHp);
   const removePokemon = useCharacterStore((s) => s.removePokemon);
   const longRestParty = useCharacterStore((s) => s.longRestParty);
+  const obrAvailable = useCharacterStore((s) => s.obrState.isAvailable);
   const beltRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -104,6 +109,8 @@ export function PartySidebar({
                   : 0;
               const primaryType = mon.types[0] ?? 'Normal';
               const typeStyle = TYPE_STYLES[primaryType];
+              const hasStatus = isStatusConditionActive(mon.statusCondition);
+              const statusMeta = getStatusConditionMeta(mon.statusCondition);
 
               return (
                 <button
@@ -117,20 +124,39 @@ export function PartySidebar({
                         }
                       : undefined
                   }
-                  className={`shrink-0 px-2.5 h-11 rounded-lg border text-left cursor-pointer min-w-[114px] max-w-[140px] flex flex-col justify-center transition-colors ${
+                  className={`shrink-0 px-2.5 h-11 rounded-lg border text-left cursor-pointer min-w-[114px] max-w-[146px] flex flex-col justify-center transition-colors ${
                     isActive
                       ? 'bg-[#263847]'
                       : 'bg-[#1D2733] border-[#2B3949] hover:bg-[#23303E]'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center gap-1 min-w-0">
                     <PokeballIcon
                       variant={mon.hpCurrent <= 0 ? 'fainted' : 'poke'}
                       className="w-3 h-3 shrink-0"
                     />
-                    <span className="text-xs font-semibold text-white truncate">
+                    <span className="text-xs font-semibold text-white truncate flex-1">
                       {mon.name}
                     </span>
+                    {obrAvailable && mon.linkedTokenId && (
+                      <span
+                        title={`Linked Token: ${mon.linkedTokenName || 'Map Token'}`}
+                        className="inline-flex shrink-0"
+                      >
+                        <Link2
+                          className="w-3 h-3 text-[#38BDF8]"
+                          aria-label="Linked to map token"
+                        />
+                      </span>
+                    )}
+                    {hasStatus && (
+                      <span
+                        title={statusMeta.label}
+                        className={`px-1 py-[1px] rounded border font-mono text-[8px] font-bold leading-none shrink-0 ${statusMeta.badgeBg} ${statusMeta.badgeText} ${statusMeta.badgeBorder}`}
+                      >
+                        {statusMeta.shortCode}
+                      </span>
+                    )}
                   </div>
                   <div className="mt-1 flex items-center gap-1.5">
                     <div className="flex-1 h-1.5 rounded-full overflow-hidden bg-[#0B1016]">
@@ -312,6 +338,8 @@ export function PartySidebar({
                       : 0;
                   const primaryType = mon.types[0] ?? 'Normal';
                   const typeStyle = TYPE_STYLES[primaryType];
+                  const hasStatus = isStatusConditionActive(mon.statusCondition);
+                  const statusMeta = getStatusConditionMeta(mon.statusCondition);
 
                   return (
                     <div
@@ -351,6 +379,25 @@ export function PartySidebar({
                             <span className="font-display font-bold text-xs text-white truncate">
                               {mon.name}
                             </span>
+                            {obrAvailable && mon.linkedTokenId && (
+                              <span
+                                title={`Linked Token: ${mon.linkedTokenName || 'Map Token'}`}
+                                className="inline-flex shrink-0"
+                              >
+                                <Link2
+                                  className="w-3 h-3 text-[#38BDF8]"
+                                  aria-label="Linked to map token"
+                                />
+                              </span>
+                            )}
+                            {hasStatus && (
+                              <span
+                                title={statusMeta.label}
+                                className={`px-1 py-[1px] rounded border font-mono text-[9px] font-bold leading-none shrink-0 ${statusMeta.badgeBg} ${statusMeta.badgeText} ${statusMeta.badgeBorder}`}
+                              >
+                                {statusMeta.shortCode}
+                              </span>
+                            )}
                           </div>
                           <p className="text-xs text-slate-300 mt-0.5 truncate">
                             {mon.species !== mon.name ? `${mon.species} · ` : ''}Lv {mon.level} ·{' '}
