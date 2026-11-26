@@ -69,21 +69,21 @@ export function CustomModifierControl({
   return (
     <div
       title="Custom d20 Modifier (mis. Helping Hand / Bless) — otomatis reset setelah 1× roll d20"
-      className={`gba-well inline-flex items-center p-0.5 shrink-0 transition-colors ${
+      className={`inline-flex items-center rounded-lg border bg-[#FFFDF9] p-0.5 shrink-0 transition-colors ${
         isPositive
-          ? 'border-[#F6C445]/70'
+          ? 'border-[#D97706]'
           : isNegative
-            ? 'border-[#F04848]/70'
-            : ''
+            ? 'border-[#C62828]'
+            : 'border-[#CBB59D]'
       }`}
     >
       <span
         className={`font-display text-[10px] font-bold uppercase tracking-wider px-1.5 select-none whitespace-nowrap ${
           isPositive
-            ? 'text-[#F6C445]'
+            ? 'text-[#B45309]'
             : isNegative
-              ? 'text-[#F04848]'
-              : 'text-slate-400'
+              ? 'text-[#C62828]'
+              : 'text-[#6D5848]'
         } ${compact ? 'hidden sm:inline' : ''}`}
       >
         Mod
@@ -94,7 +94,7 @@ export function CustomModifierControl({
         onClick={() => handleStep(-1)}
         aria-label="Kurangi custom modifier"
         title="Kurangi 1"
-        className={`inline-flex items-center justify-center rounded text-slate-300 hover:text-white hover:bg-[#232F3E] cursor-pointer transition-colors ${
+        className={`inline-flex items-center justify-center rounded text-[#6D5848] hover:text-[#231B15] hover:bg-[#F5EFE2] cursor-pointer transition-colors ${
           compact ? 'w-7 h-8 sm:w-6 sm:h-6' : 'w-6 h-6'
         }`}
       >
@@ -127,10 +127,10 @@ export function CustomModifierControl({
         placeholder="0"
         className={`w-10 text-center font-mono tabular-nums text-xs font-bold bg-transparent focus:outline-none ${
           isPositive
-            ? 'text-[#F6C445]'
+            ? 'text-[#B45309]'
             : isNegative
-              ? 'text-[#F04848]'
-              : 'text-slate-200'
+              ? 'text-[#C62828]'
+              : 'text-[#231B15]'
         } ${compact ? 'h-8 sm:h-6' : 'h-6'}`}
       />
 
@@ -139,7 +139,7 @@ export function CustomModifierControl({
         onClick={() => handleStep(1)}
         aria-label="Tambah custom modifier"
         title="Tambah 1"
-        className={`inline-flex items-center justify-center rounded text-slate-300 hover:text-white hover:bg-[#232F3E] cursor-pointer transition-colors ${
+        className={`inline-flex items-center justify-center rounded text-[#6D5848] hover:text-[#231B15] hover:bg-[#F5EFE2] cursor-pointer transition-colors ${
           compact ? 'w-7 h-8 sm:w-6 sm:h-6' : 'w-6 h-6'
         }`}
       >
@@ -155,7 +155,7 @@ export function CustomModifierControl({
           }}
           aria-label="Reset custom modifier"
           title="Reset modifier ke 0"
-          className={`inline-flex items-center justify-center rounded text-slate-400 hover:text-white hover:bg-[#3A1B22] cursor-pointer transition-colors ml-0.5 ${
+          className={`inline-flex items-center justify-center rounded text-[#6D5848] hover:text-[#B91C1C] hover:bg-rose-50 cursor-pointer transition-colors ml-0.5 ${
             compact ? 'w-6 h-8 sm:w-5 sm:h-6' : 'w-5 h-6'
           }`}
         >

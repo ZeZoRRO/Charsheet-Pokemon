@@ -61,15 +61,15 @@ function TablePortrait({
         alt={name}
         referrerPolicy="no-referrer"
         onError={() => setFailedSrc(src)}
-        className="w-8 h-8 object-cover object-top border-2 border-[#090D12] bg-[#10161D] shrink-0"
+        className="w-8 h-8 object-cover object-top rounded border border-[#CBB59D] bg-[#F7F1E4] shrink-0"
       />
     );
   }
 
   return (
-    <div className="w-8 h-8 border-2 border-[#090D12] bg-[#10161D] flex items-center justify-center shrink-0">
+    <div className="w-8 h-8 rounded border border-[#CBB59D] bg-[#F7F1E4] flex items-center justify-center shrink-0">
       {isTrainer ? (
-        <User className="w-4 h-4 text-[#F6C445]" />
+        <User className="w-4 h-4 text-[#B45309]" />
       ) : (
         <PokeballIcon variant="poke" className="w-4 h-4" />
       )}
@@ -373,10 +373,10 @@ export function InitiativeTable() {
       <section className="gba-panel p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h1 className="font-display text-base sm:text-lg font-bold text-white">
+            <h1 className="font-display text-base sm:text-lg font-bold text-[#231B15]">
               Initiative &amp; Round Tracker
             </h1>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs text-[#6D5848] mt-0.5">
               Tersimpan otomatis di browser &amp; Owlbear Room (aman saat refresh){saveNotice ? ` · ${saveNotice}` : '.'}
             </p>
           </div>
@@ -390,8 +390,8 @@ export function InitiativeTable() {
                   title="Tampilkan / Sembunyikan Initiative HUD di kanan tab extension Owlbear"
                   className={`gba-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap ${
                     hudOpen
-                      ? 'bg-[#267347] hover:bg-[#2E8A56] text-white'
-                      : 'bg-[#1B2531] hover:bg-[#263547] text-slate-100'
+                      ? 'bg-[#15803D] hover:bg-[#166534] border-[#14532D] text-white'
+                      : 'bg-[#FFFDF9] hover:bg-[#EFE5D6] text-[#231B15]'
                   }`}
                 >
                   <PanelTop className="w-3.5 h-3.5" />
@@ -405,7 +405,7 @@ export function InitiativeTable() {
                       ? 'Posisi HUD: Kanan Tab (klik untuk pindah ke bawah tab)'
                       : 'Posisi HUD: Bawah Tab (klik untuk pindah ke kanan tab)'
                   }
-                  className="gba-btn inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-[#131A22] hover:bg-[#232F3E] text-slate-300 cursor-pointer whitespace-nowrap"
+                  className="gba-btn inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-[#F7F1E4] hover:bg-[#EFE5D6] text-[#6D5848] cursor-pointer whitespace-nowrap"
                 >
                   <ArrowLeftRight className="w-3 h-3" />
                   <span>{hudPlacement === 'right-of-tabs' ? 'Kanan' : 'Bawah'}</span>
@@ -416,12 +416,12 @@ export function InitiativeTable() {
             <button
               type="button"
               onClick={handleRollActiveInitiative}
-              className="gba-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#263547] hover:bg-[#32445A] cursor-pointer"
+              className="gba-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#231B15] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer"
               title={`Roll Initiative for ${activeChar.name}`}
             >
-              <Dices className="w-3.5 h-3.5 text-[#F6C445]" />
+              <Dices className="w-3.5 h-3.5 text-[#C62828]" />
               <span className="max-w-[105px] truncate">{activeChar.name}</span>
-              <span className="font-mono text-[11px] text-[#F6C445]">
+              <span className="font-mono text-[11px] font-bold text-[#B45309]">
                 {formatSignedModifier(activeDexMod)}
               </span>
             </button>
@@ -431,8 +431,8 @@ export function InitiativeTable() {
               onClick={() => setShowAddForm((prev) => !prev)}
               className={`gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
                 showAddForm
-                  ? 'bg-[#D62839] text-white'
-                  : 'bg-[#131A22] hover:bg-[#232F3E] text-slate-100'
+                  ? 'bg-[#C62828] border-[#991B1B] text-white'
+                  : 'bg-[#FFFDF9] hover:bg-[#EFE5D6] text-[#231B15]'
               }`}
             >
               <Plus className="w-3.5 h-3.5" />
@@ -450,11 +450,15 @@ export function InitiativeTable() {
                   title="Simpan snapshot encounter saat ini ke riwayat"
                   className={`gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap ${
                     showSaveForm
-                      ? 'bg-[#267347] text-white'
-                      : 'bg-[#131A22] hover:bg-[#232F3E] text-slate-100'
+                      ? 'bg-[#15803D] border-[#14532D] text-white'
+                      : 'bg-[#FFFDF9] hover:bg-[#EFE5D6] text-[#231B15]'
                   }`}
                 >
-                  <BookmarkPlus className="w-3.5 h-3.5 text-[#38D46A]" />
+                  <BookmarkPlus
+                    className={`w-3.5 h-3.5 ${
+                      showSaveForm ? 'text-white' : 'text-[#15803D]'
+                    }`}
+                  />
                   <span>Simpan</span>
                 </button>
 
@@ -465,7 +469,7 @@ export function InitiativeTable() {
                     setSaveNotice('Pertempuran diarsipkan ke Riwayat Encounter');
                   }}
                   title="Arsipkan & bersihkan arena initiative"
-                  className="gba-btn inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-300 hover:text-rose-300 bg-[#131A22] hover:bg-[#4A1922] cursor-pointer"
+                  className="gba-btn inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#6D5848] hover:text-[#B91C1C] bg-[#FFFDF9] hover:bg-rose-50 hover:border-rose-300 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -478,12 +482,12 @@ export function InitiativeTable() {
         <div className="gba-well p-2.5 flex flex-wrap items-center justify-between gap-2.5">
           {/* Round Counter Controls */}
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 bg-[#1A232E] border-2 border-[#090D12] px-2.5 py-1">
-              <span className="font-display text-[10px] font-bold uppercase tracking-wider text-slate-300">
+            <div className="flex items-center gap-2 bg-[#FFFDF9] border border-[#D5C2AE] rounded px-2.5 py-1">
+              <span className="font-display text-[10px] font-bold uppercase tracking-wider text-[#6D5848]">
                 Round
               </span>
               <span
-                className="font-mono tabular-nums text-sm sm:text-base font-bold text-[#090D12] bg-[#F6C445] border-2 border-[#090D12] px-2 py-0.5 leading-none"
+                className="font-mono tabular-nums text-sm sm:text-base font-bold text-[#92400E] bg-[#FEF3C7] border border-[#D97706]/50 rounded px-2 py-0.5 leading-none"
                 aria-live="polite"
               >
                 {formattedRound}
@@ -497,7 +501,7 @@ export function InitiativeTable() {
                 disabled={initiativeRound <= 1}
                 title="Decrease Round"
                 aria-label="Decrease Round"
-                className="gba-btn inline-flex items-center justify-center w-7 h-7 bg-[#131A22] hover:bg-[#232F3E] disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 cursor-pointer"
+                className="gba-btn inline-flex items-center justify-center w-7 h-7 bg-[#FFFDF9] hover:bg-[#EFE5D6] disabled:opacity-40 disabled:cursor-not-allowed text-[#231B15] cursor-pointer"
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
@@ -506,7 +510,7 @@ export function InitiativeTable() {
                 onClick={() => setInitiativeRound(initiativeRound + 1)}
                 title="Increase Round"
                 aria-label="Increase Round"
-                className="gba-btn inline-flex items-center justify-center w-7 h-7 bg-[#131A22] hover:bg-[#232F3E] text-slate-200 cursor-pointer"
+                className="gba-btn inline-flex items-center justify-center w-7 h-7 bg-[#FFFDF9] hover:bg-[#EFE5D6] text-[#231B15] cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -515,7 +519,7 @@ export function InitiativeTable() {
                 onClick={resetInitiativeRound}
                 disabled={initiativeRound === 1 && initiativeTurnIndex === 0}
                 title="Reset to Round 1, Turn 1"
-                className="gba-btn inline-flex items-center gap-1 px-2 h-7 text-[11px] font-mono text-slate-300 hover:text-white bg-[#131A22] hover:bg-[#232F3E] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="gba-btn inline-flex items-center gap-1 px-2 h-7 text-[11px] font-mono text-[#4B3B2E] hover:text-[#231B15] bg-[#FFFDF9] hover:bg-[#EFE5D6] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>R1</span>
@@ -527,15 +531,15 @@ export function InitiativeTable() {
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             {activeTurnEntry ? (
               <div className="text-xs text-right mr-1">
-                <div className="font-mono tabular-nums text-[10px] text-slate-400">
+                <div className="font-mono tabular-nums text-[10px] text-[#6D5848]">
                   Turn {initiativeTurnIndex + 1}/{initiativeList.length}
                 </div>
-                <div className="font-display text-xs font-bold text-[#F6C445] truncate max-w-[165px]">
+                <div className="font-display text-xs font-bold text-[#92400E] truncate max-w-[165px]">
                   ▶ {activeTurnEntry.characterName}
                 </div>
               </div>
             ) : (
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-[#6D5848]">
                 Belum ada combatant di arena
               </span>
             )}
@@ -547,7 +551,7 @@ export function InitiativeTable() {
                   onClick={prevInitiativeTurn}
                   title="Previous Turn"
                   aria-label="Previous Turn"
-                  className="gba-btn inline-flex items-center justify-center p-1.5 text-slate-200 bg-[#131A22] hover:bg-[#232F3E] cursor-pointer"
+                  className="gba-btn inline-flex items-center justify-center p-1.5 text-[#231B15] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -560,7 +564,7 @@ export function InitiativeTable() {
                       ? 'Selesaikan action & tandai DONE, lalu lanjut giliran'
                       : `Menunggu ${activeTurnEntry?.playerName || 'player'} menyelesaikan giliran`
                   }
-                  className="gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-white bg-[#D62839] hover:bg-[#E63946] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                  className="gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>End Turn</span>
@@ -568,7 +572,7 @@ export function InitiativeTable() {
                 <button
                   type="button"
                   onClick={nextInitiativeTurn}
-                  className="gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[#090D12] bg-[#F6C445] hover:bg-[#FBD160] cursor-pointer whitespace-nowrap"
+                  className="gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[#92400E] bg-[#FEF3C7] hover:bg-[#FDE68A] border-[#D97706]/60 cursor-pointer whitespace-nowrap"
                 >
                   <span>Next</span>
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -586,7 +590,7 @@ export function InitiativeTable() {
               className={`px-3 py-2 rounded border text-xs flex flex-wrap items-center justify-between gap-2 ${activeStatus.badgeBg} ${activeStatus.badgeText} ${activeStatus.badgeBorder}`}
             >
               <div className="leading-snug">
-                <span className="font-mono text-[10px] font-bold uppercase mr-1.5 px-1.5 py-0.5 rounded bg-[#090D12]/50 border border-current/25">
+                <span className="font-mono text-[10px] font-bold uppercase mr-1.5 px-1.5 py-0.5 rounded bg-white/75 border border-current/25">
                   {activeStatus.shortCode}
                 </span>
                 <strong className="font-bold">{activeTurnEntry.characterName}</strong>{' '}
@@ -601,10 +605,10 @@ export function InitiativeTable() {
         {showAddForm && (
           <form
             onSubmit={handleAddNpc}
-            className="pt-3 border-t-2 border-[#090D12] grid grid-cols-12 gap-2 items-end"
+            className="pt-3 border-t border-[#E6DAC8] grid grid-cols-12 gap-2 items-end"
           >
             <div className="col-span-12 sm:col-span-4">
-              <label className="block text-xs text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#4B3B2E] mb-1">
                 NPC / Wild Pokémon
               </label>
               <input
@@ -613,24 +617,24 @@ export function InitiativeTable() {
                 value={npcName}
                 onChange={(e) => setNpcName(e.target.value)}
                 placeholder="e.g. Wild Scyther"
-                className="gba-well w-full px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
               />
             </div>
 
             <div className="col-span-4 sm:col-span-2">
-              <label className="block text-xs text-slate-300 mb-1">Init</label>
+              <label className="block text-xs font-medium text-[#4B3B2E] mb-1">Init</label>
               <div className="flex items-center gap-1">
                 <input
                   type="number"
                   value={npcInit}
                   onChange={(e) => setNpcInit(e.target.value)}
-                  className="gba-well w-full px-2 py-1.5 text-xs font-mono tabular-nums text-white text-right"
+                  className="gba-well w-full px-2 py-1.5 text-xs font-mono tabular-nums text-[#231B15] text-right"
                 />
                 <button
                   type="button"
                   onClick={handleRollNpcRandom}
                   title="Roll 1d20"
-                  className="gba-btn p-1.5 bg-[#131A22] hover:bg-[#232F3E] text-[#F6C445] cursor-pointer shrink-0"
+                  className="gba-btn p-1.5 bg-[#FFFDF9] hover:bg-[#EFE5D6] text-[#B45309] cursor-pointer shrink-0"
                 >
                   <Dices className="w-3.5 h-3.5" />
                 </button>
@@ -638,37 +642,37 @@ export function InitiativeTable() {
             </div>
 
             <div className="col-span-4 sm:col-span-2">
-              <label className="block text-xs text-slate-300 mb-1">AC</label>
+              <label className="block text-xs font-medium text-[#4B3B2E] mb-1">AC</label>
               <input
                 type="number"
                 value={npcAc}
                 onChange={(e) => setNpcAc(e.target.value)}
                 placeholder="14"
-                className="gba-well w-full px-2 py-1.5 text-xs font-mono tabular-nums text-white text-right"
+                className="gba-well w-full px-2 py-1.5 text-xs font-mono tabular-nums text-[#231B15] placeholder:text-[#8C7664] text-right"
               />
             </div>
 
             <div className="col-span-4 sm:col-span-4 flex items-end gap-1.5">
               <div className="flex-1">
-                <label className="block text-xs text-slate-300 mb-1">HP</label>
+                <label className="block text-xs font-medium text-[#4B3B2E] mb-1">HP</label>
                 <input
                   type="text"
                   value={npcHp}
                   onChange={(e) => setNpcHp(e.target.value)}
                   placeholder="45/45"
-                  className="gba-well w-full px-2 py-1.5 text-xs font-mono tabular-nums text-white text-right"
+                  className="gba-well w-full px-2 py-1.5 text-xs font-mono tabular-nums text-[#231B15] placeholder:text-[#8C7664] text-right"
                 />
               </div>
               <button
                 type="submit"
-                className="gba-btn px-3 py-1.5 text-xs font-semibold text-white bg-[#D62839] hover:bg-[#E63946] cursor-pointer shrink-0"
+                className="gba-btn px-3 py-1.5 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer shrink-0"
               >
                 Add
               </button>
             </div>
 
             <div className="col-span-12">
-              <label className="block text-[11px] text-slate-400 mb-1">
+              <label className="block text-[11px] text-[#6D5848] mb-1">
                 Portrait URL (opsional — otomatis mencari artwork Pokémon jika nama cocok)
               </label>
               <input
@@ -676,7 +680,7 @@ export function InitiativeTable() {
                 value={npcAvatarUrl}
                 onChange={(e) => setNpcAvatarUrl(e.target.value)}
                 placeholder="https://..."
-                className="gba-well w-full px-2.5 py-1 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                className="gba-well w-full px-2.5 py-1 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
               />
             </div>
           </form>
@@ -686,10 +690,10 @@ export function InitiativeTable() {
         {showSaveForm && initiativeList.length > 0 && (
           <form
             onSubmit={handleSaveEncounterSubmit}
-            className="pt-3 border-t-2 border-[#090D12] flex flex-wrap sm:flex-nowrap items-end gap-2"
+            className="pt-3 border-t border-[#E6DAC8] flex flex-wrap sm:flex-nowrap items-end gap-2"
           >
             <div className="flex-1 min-w-[180px]">
-              <label className="block text-xs text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#4B3B2E] mb-1">
                 Nama Encounter (opsional)
               </label>
               <input
@@ -697,12 +701,12 @@ export function InitiativeTable() {
                 value={encounterTitleInput}
                 onChange={(e) => setEncounterTitleInput(e.target.value)}
                 placeholder={`Contoh: Gym Battle · Round ${formattedRound}`}
-                className="gba-well w-full px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
               />
             </div>
             <button
               type="submit"
-              className="gba-btn px-3 py-1.5 text-xs font-semibold text-white bg-[#267347] hover:bg-[#2E8A56] cursor-pointer whitespace-nowrap shrink-0"
+              className="gba-btn px-3 py-1.5 text-xs font-semibold text-white bg-[#15803D] hover:bg-[#166534] border-[#14532D] cursor-pointer whitespace-nowrap shrink-0"
             >
               Simpan Snapshot
             </button>
@@ -714,11 +718,11 @@ export function InitiativeTable() {
       {liveEntries.length > 0 && (
         <section className="space-y-1.5">
           <div className="flex items-center justify-between px-0.5">
-            <span className="font-display text-[10px] font-bold uppercase tracking-wider text-slate-300">
+            <span className="font-display text-[10px] font-bold uppercase tracking-wider text-[#6D5848]">
               Visual Turn Strip (Portrait &amp; DONE Tracker)
             </span>
-            <span className="text-[11px] text-slate-400">
-              Klik <strong className="text-white">End Turn</strong> setelah action selesai
+            <span className="text-[11px] text-[#6D5848]">
+              Klik <strong className="text-[#231B15]">End Turn</strong> setelah action selesai
             </span>
           </div>
           <InitiativeTurnStrip
@@ -741,10 +745,10 @@ export function InitiativeTable() {
         <section className="gba-panel p-8 text-center flex flex-col items-center justify-center space-y-3">
           <PokeballIcon variant="great" className="w-10 h-10" />
           <div className="space-y-1 max-w-sm">
-            <h2 className="font-display text-sm font-bold text-white">
+            <h2 className="font-display text-sm font-bold text-[#231B15]">
               Belum ada roll Initiative
             </h2>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-[#6D5848] leading-relaxed">
               Setiap player yang menekan tombol Initiative pada Trainer atau Pokémon
               akan otomatis masuk, membawa foto sheet dari poke5e.app, dan diurutkan
               dari skor tertinggi ke terendah.
@@ -754,7 +758,7 @@ export function InitiativeTable() {
             <button
               type="button"
               onClick={handleRollActiveInitiative}
-              className="gba-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#D62839] hover:bg-[#E63946] cursor-pointer"
+              className="gba-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer"
             >
               <Dices className="w-3.5 h-3.5" />
               <span>
@@ -764,7 +768,7 @@ export function InitiativeTable() {
             <button
               type="button"
               onClick={() => setShowAddForm(true)}
-              className="gba-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-100 bg-[#263547] hover:bg-[#32445A] cursor-pointer"
+              className="gba-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#231B15] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah NPC / Wild Pokémon</span>
@@ -778,7 +782,7 @@ export function InitiativeTable() {
             className="max-h-[50vh] min-h-0 overflow-y-auto overflow-x-auto"
           >
             {/* Mobile Vertical Card Stack (< md) */}
-            <div className="md:hidden divide-y divide-[#253241]">
+            <div className="md:hidden divide-y divide-[#E6DAC8]">
               {liveEntries.map((entry, idx) => {
                 const isTurn = idx === initiativeTurnIndex;
                 const isDone = Boolean(entry.hasActed) && !isTurn;
@@ -797,10 +801,10 @@ export function InitiativeTable() {
                     data-initiative-item-index={idx}
                     className={`p-3 space-y-2.5 transition-colors ${
                     isTurn
-                      ? 'bg-[#2C3A28]'
+                      ? 'bg-[#FEF9E7]'
                       : isDone
-                        ? 'bg-[#172029] opacity-80'
-                        : 'bg-[#1E2833]'
+                        ? 'bg-[#F5EFE2] opacity-80'
+                        : 'bg-[#FFFDF9]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2.5">
@@ -811,12 +815,12 @@ export function InitiativeTable() {
                         title={isTurn ? 'Active Turn' : 'Set as Active Turn'}
                         className={`gba-btn inline-flex items-center justify-center w-9 h-9 text-xs font-mono tabular-nums shrink-0 cursor-pointer ${
                           isTurn
-                            ? 'bg-[#F6C445] text-[#090D12] font-bold'
-                            : 'bg-[#131A22] text-slate-300 hover:text-white'
+                            ? 'bg-[#FEF3C7] border-[#D97706] text-[#92400E] font-bold'
+                            : 'bg-[#F7F1E4] text-[#6D5848] hover:text-[#231B15]'
                         }`}
                       >
                         {isTurn ? (
-                          <PixelCursor className="w-3 h-3 text-[#090D12]" />
+                          <PixelCursor className="w-3 h-3 text-[#92400E]" />
                         ) : (
                           idx + 1
                         )}
@@ -832,13 +836,13 @@ export function InitiativeTable() {
                         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                           {entry.visibility === 'hidden' && (
                             <Lock
-                              className="w-3 h-3 text-[#C084FC] shrink-0"
+                              className="w-3 h-3 text-[#6B21A8] shrink-0"
                               aria-label="Hidden GM Roll"
                             />
                           )}
                           <span
                             className={`font-display text-sm font-bold truncate ${
-                              isTurn ? 'text-[#F6C445]' : 'text-white'
+                              isTurn ? 'text-[#92400E]' : 'text-[#231B15]'
                             }`}
                           >
                             {entry.characterName}
@@ -852,15 +856,15 @@ export function InitiativeTable() {
                             </span>
                           )}
                           {isDone && (
-                            <span className="text-[11px] font-mono font-bold text-[#38D46A] shrink-0">
+                            <span className="text-[11px] font-mono font-bold text-[#15803D] shrink-0">
                               · DONE
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-slate-300 truncate mt-0.5">
+                        <div className="text-xs text-[#4B3B2E] truncate mt-0.5">
                           <span>{entry.playerName}</span>
                           {entry.breakdown && (
-                            <span className="text-slate-400"> · {entry.breakdown}</span>
+                            <span className="text-[#6D5848]"> · {entry.breakdown}</span>
                           )}
                         </div>
                       </div>
@@ -870,23 +874,23 @@ export function InitiativeTable() {
                       type="button"
                       onClick={() => removeInitiativeEntry(entry.id)}
                       aria-label={`Remove ${entry.characterName} from initiative`}
-                      className="w-9 h-9 inline-flex items-center justify-center text-slate-400 hover:text-[#F04848] shrink-0 cursor-pointer"
+                      className="w-9 h-9 inline-flex items-center justify-center text-[#8C7664] hover:text-[#B91C1C] shrink-0 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#253241]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFE5D6]">
                     <div className="flex items-center gap-2 font-mono tabular-nums text-xs">
                       {entry.hpText ? (
-                        <span className="text-[#38D46A] font-semibold">
+                        <span className="text-[#15803D] font-semibold">
                           {entry.hpText} HP
                         </span>
                       ) : (
-                        <span className="text-slate-500">HP —</span>
+                        <span className="text-[#8C7664]">HP —</span>
                       )}
                       {entry.ac !== undefined && (
-                        <span className="text-slate-300">· AC {entry.ac}</span>
+                        <span className="text-[#4B3B2E]">· AC {entry.ac}</span>
                       )}
                       {entry.characterId !== 'trainer' && canEditStatus && (
                         <select
@@ -898,14 +902,14 @@ export function InitiativeTable() {
                           className={`ml-1 rounded border px-1.5 py-1 text-[11px] font-sans font-medium cursor-pointer focus:outline-none ${
                             hasStatus
                               ? `${statusMeta.badgeBg} ${statusMeta.badgeText} ${statusMeta.badgeBorder}`
-                              : 'bg-[#11171E] border-[#253241] text-slate-300'
+                              : 'bg-[#FFFDF9] border-[#D5C2AE] text-[#4B3B2E]'
                           }`}
                         >
                           {STATUS_CONDITIONS.map((st) => (
                             <option
                               key={st.id}
                               value={st.id}
-                              className="bg-[#11171E] text-white"
+                              className="bg-[#FFFDF9] text-[#231B15]"
                             >
                               {st.id === 'Healthy' ? 'No Status' : st.label}
                             </option>
@@ -915,20 +919,20 @@ export function InitiativeTable() {
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-                      <span className="text-[11px] text-slate-400 mr-0.5">Init</span>
+                      <span className="text-[11px] text-[#6D5848] mr-0.5">Init</span>
                       <button
                         type="button"
                         onClick={() =>
                           updateInitiativeScore(entry.id, entry.initiative - 1)
                         }
                         aria-label={`Decrease initiative for ${entry.characterName}`}
-                        className="gba-btn w-9 h-9 bg-[#11171E] hover:bg-[#232F3E] text-slate-200 inline-flex items-center justify-center cursor-pointer"
+                        className="gba-btn w-9 h-9 bg-[#F7F1E4] hover:bg-[#EFE5D6] text-[#231B15] inline-flex items-center justify-center cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
                       <span
                         className={`min-w-[28px] text-center font-mono tabular-nums text-sm font-bold ${
-                          isTurn ? 'text-[#F6C445]' : 'text-white'
+                          isTurn ? 'text-[#92400E]' : 'text-[#231B15]'
                         }`}
                       >
                         {entry.initiative}
@@ -939,7 +943,7 @@ export function InitiativeTable() {
                           updateInitiativeScore(entry.id, entry.initiative + 1)
                         }
                         aria-label={`Increase initiative for ${entry.characterName}`}
-                        className="gba-btn w-9 h-9 bg-[#11171E] hover:bg-[#232F3E] text-slate-200 inline-flex items-center justify-center cursor-pointer"
+                        className="gba-btn w-9 h-9 bg-[#F7F1E4] hover:bg-[#EFE5D6] text-[#231B15] inline-flex items-center justify-center cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -953,8 +957,8 @@ export function InitiativeTable() {
           {/* Desktop & Tablet Table (md+) */}
           <div className="hidden md:block">
             <table className="w-full border-collapse text-left">
-              <thead className="sticky top-0 z-10 bg-[#11171E] shadow-[0_2px_0_#090D12]">
-                <tr className="border-b-2 border-[#090D12] bg-[#11171E] font-display text-[10px] font-bold uppercase tracking-wider text-slate-300">
+              <thead className="sticky top-0 z-10 bg-[#F4ECE0] shadow-[0_1px_0_#D5C2AE]">
+                <tr className="border-b border-[#D5C2AE] bg-[#F4ECE0] font-display text-[10px] font-bold uppercase tracking-wider text-[#6D5848]">
                   <th className="py-2.5 pl-3 pr-2 w-10 text-center">Turn</th>
                   <th className="py-2.5 px-2">Player &amp; Combatant</th>
                   <th className="py-2.5 px-2 text-center whitespace-nowrap">Status</th>
@@ -965,7 +969,7 @@ export function InitiativeTable() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y-2 divide-[#090D12]">
+              <tbody className="divide-y divide-[#E6DAC8]">
                 {liveEntries.map((entry, idx) => {
                   const isTurn = idx === initiativeTurnIndex;
                   const isDone = Boolean(entry.hasActed) && !isTurn;
@@ -984,10 +988,10 @@ export function InitiativeTable() {
                       data-initiative-item-index={idx}
                       className={`transition-colors ${
                         isTurn
-                          ? 'bg-[#2C3A28]'
+                          ? 'bg-[#FEF9E7]'
                           : isDone
-                            ? 'bg-[#172029] opacity-80'
-                            : 'bg-[#1E2833] hover:bg-[#24313F]'
+                            ? 'bg-[#F5EFE2] opacity-80'
+                            : 'bg-[#FFFDF9] hover:bg-[#FBF7EE]'
                       }`}
                     >
                       {/* Turn Marker / Rank */}
@@ -998,12 +1002,12 @@ export function InitiativeTable() {
                           title={isTurn ? 'Active Turn' : 'Set as Active Turn'}
                           className={`gba-btn inline-flex items-center justify-center w-6 h-6 text-[11px] font-mono tabular-nums cursor-pointer ${
                             isTurn
-                              ? 'bg-[#F6C445] text-[#090D12] font-bold'
-                              : 'bg-[#131A22] text-slate-300 hover:text-white'
+                              ? 'bg-[#FEF3C7] border-[#D97706] text-[#92400E] font-bold'
+                              : 'bg-[#F7F1E4] text-[#6D5848] hover:text-[#231B15]'
                           }`}
                         >
                           {isTurn ? (
-                            <PixelCursor className="w-2.5 h-2.5 text-[#090D12]" />
+                            <PixelCursor className="w-2.5 h-2.5 text-[#92400E]" />
                           ) : (
                             idx + 1
                           )}
@@ -1022,26 +1026,26 @@ export function InitiativeTable() {
                             <div className="flex items-center gap-1.5 min-w-0">
                               {entry.visibility === 'hidden' && (
                                 <Lock
-                                  className="w-3 h-3 text-[#C084FC] shrink-0"
+                                  className="w-3 h-3 text-[#6B21A8] shrink-0"
                                   aria-label="Hidden GM Roll"
                                 />
                               )}
                               <span
                                 className={`font-display text-xs font-bold truncate ${
-                                  isTurn ? 'text-[#F6C445]' : 'text-white'
+                                  isTurn ? 'text-[#92400E]' : 'text-[#231B15]'
                                 }`}
                               >
                                 {entry.characterName}
                               </span>
                               {isDone && (
-                                <span className="bg-[#0B1016] border border-[#334155] text-[#38D46A] font-mono text-[9px] font-bold px-1 py-0.5 leading-none shrink-0">
+                                <span className="rounded bg-emerald-50 border border-emerald-400 text-[#15803D] font-mono text-[9px] font-bold px-1 py-0.5 leading-none shrink-0">
                                   DONE
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-300 truncate mt-0.5">
+                            <div className="text-xs text-[#4B3B2E] truncate mt-0.5">
                               <span>{entry.playerName}</span>
-                              <span className="text-slate-400"> · {entry.breakdown}</span>
+                              <span className="text-[#6D5848]"> · {entry.breakdown}</span>
                             </div>
                           </div>
                         </div>
@@ -1050,7 +1054,7 @@ export function InitiativeTable() {
                       {/* Status Condition Badge / Selector */}
                       <td className="py-2.5 px-2 text-center align-middle whitespace-nowrap">
                         {entry.characterId === 'trainer' ? (
-                          <span className="text-slate-500 text-xs">—</span>
+                          <span className="text-[#8C7664] text-xs">—</span>
                         ) : canEditStatus ? (
                           <select
                             aria-label={`Status condition for ${entry.characterName}`}
@@ -1062,14 +1066,14 @@ export function InitiativeTable() {
                             className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase cursor-pointer focus:outline-none ${
                               hasStatus
                                 ? `${statusMeta.badgeBg} ${statusMeta.badgeText} ${statusMeta.badgeBorder}`
-                                : 'bg-[#11171E] border-[#253241] text-slate-400 hover:text-slate-200'
+                                : 'bg-[#FFFDF9] border-[#D5C2AE] text-[#6D5848] hover:text-[#231B15]'
                             }`}
                           >
                             {STATUS_CONDITIONS.map((st) => (
                               <option
                                 key={st.id}
                                 value={st.id}
-                                className="bg-[#11171E] text-white font-sans normal-case"
+                                className="bg-[#FFFDF9] text-[#231B15] font-sans normal-case"
                               >
                                 {st.id === 'Healthy' ? '— Healthy' : `${st.shortCode} · ${st.label}`}
                               </option>
@@ -1083,25 +1087,25 @@ export function InitiativeTable() {
                             {statusMeta.shortCode}
                           </span>
                         ) : (
-                          <span className="text-slate-500 text-xs">—</span>
+                          <span className="text-[#8C7664] text-xs">—</span>
                         )}
                       </td>
 
                       {/* AC / HP */}
-                      <td className="py-2.5 px-2 text-right align-middle font-mono tabular-nums text-[11px] text-slate-200 whitespace-nowrap">
+                      <td className="py-2.5 px-2 text-right align-middle font-mono tabular-nums text-[11px] text-[#231B15] whitespace-nowrap">
                         {entry.hpText || entry.ac !== undefined ? (
                           <div className="inline-flex flex-col items-end leading-tight">
                             {entry.hpText && (
-                              <span className="text-[#38D46A]">{entry.hpText} HP</span>
+                              <span className="text-[#15803D] font-semibold">{entry.hpText} HP</span>
                             )}
                             {entry.ac !== undefined && (
-                              <span className="text-[10px] text-slate-300">
+                              <span className="text-[10px] text-[#6D5848]">
                                 AC {entry.ac}
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-slate-500">—</span>
+                          <span className="text-[#8C7664]">—</span>
                         )}
                       </td>
 
@@ -1114,13 +1118,13 @@ export function InitiativeTable() {
                               updateInitiativeScore(entry.id, entry.initiative - 1)
                             }
                             aria-label={`Decrease initiative for ${entry.characterName}`}
-                            className="gba-btn w-5 h-5 bg-[#11171E] hover:bg-[#232F3E] text-slate-200 text-xs leading-none cursor-pointer"
+                            className="gba-btn w-5 h-5 bg-[#F7F1E4] hover:bg-[#EFE5D6] text-[#231B15] text-xs leading-none cursor-pointer"
                           >
                             -
                           </button>
                           <span
                             className={`w-7 text-center font-mono tabular-nums text-xs font-bold ${
-                              isTurn ? 'text-[#F6C445]' : 'text-white'
+                              isTurn ? 'text-[#92400E]' : 'text-[#231B15]'
                             }`}
                           >
                             {entry.initiative}
@@ -1131,7 +1135,7 @@ export function InitiativeTable() {
                               updateInitiativeScore(entry.id, entry.initiative + 1)
                             }
                             aria-label={`Increase initiative for ${entry.characterName}`}
-                            className="gba-btn w-5 h-5 bg-[#11171E] hover:bg-[#232F3E] text-slate-200 text-xs leading-none cursor-pointer"
+                            className="gba-btn w-5 h-5 bg-[#F7F1E4] hover:bg-[#EFE5D6] text-[#231B15] text-xs leading-none cursor-pointer"
                           >
                             +
                           </button>
@@ -1144,7 +1148,7 @@ export function InitiativeTable() {
                           type="button"
                           onClick={() => removeInitiativeEntry(entry.id)}
                           aria-label={`Remove ${entry.characterName} from initiative`}
-                          className="p-1 text-slate-400 hover:text-[#F04848] cursor-pointer"
+                          className="p-1 text-[#8C7664] hover:text-[#B91C1C] cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -1163,22 +1167,22 @@ export function InitiativeTable() {
       <section className="gba-panel p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <History className="w-4 h-4 text-[#F6C445] shrink-0" />
-            <h2 className="font-display text-sm font-bold text-white">
+            <History className="w-4 h-4 text-[#B45309] shrink-0" />
+            <h2 className="font-display text-sm font-bold text-[#231B15]">
               Riwayat Encounter ({savedEncounters.length})
             </h2>
           </div>
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-[#6D5848]">
             Arsip otomatis saat Clear atau simpan snapshot kapan saja
           </span>
         </div>
 
         {savedEncounters.length === 0 ? (
-          <div className="gba-well p-3 text-xs text-slate-400">
-            Belum ada riwayat encounter tersimpan. Tekan <strong className="text-slate-200">Simpan</strong> saat combat berjalan, atau arsip akan dibuat otomatis saat menekan tombol Clear.
+          <div className="gba-well p-3 text-xs text-[#6D5848]">
+            Belum ada riwayat encounter tersimpan. Tekan <strong className="text-[#231B15]">Simpan</strong> saat combat berjalan, atau arsip akan dibuat otomatis saat menekan tombol Clear.
           </div>
         ) : (
-          <div className="divide-y-2 divide-[#090D12] border-2 border-[#090D12] bg-[#131A22]">
+          <div className="rounded-lg divide-y divide-[#E6DAC8] border border-[#D5C2AE] bg-[#FFFDF9] overflow-hidden">
             {savedEncounters.map((enc) => {
               const isRenaming = editingEncounterId === enc.id;
               const roundLabel = `R${String(Math.max(1, enc.state.round)).padStart(2, '0')}`;
@@ -1190,7 +1194,7 @@ export function InitiativeTable() {
               return (
                 <div
                   key={enc.id}
-                  className="p-2.5 sm:p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 bg-[#18212C] hover:bg-[#1E2936] transition-colors"
+                  className="p-2.5 sm:p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 bg-[#FFFDF9] hover:bg-[#FBF7EE] transition-colors"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     {isRenaming ? (
@@ -1207,14 +1211,14 @@ export function InitiativeTable() {
                               setEditingEncounterId(null);
                             }
                           }}
-                          className="gba-well flex-1 min-w-0 px-2 py-1 text-xs text-white focus:outline-none"
+                          className="gba-well flex-1 min-w-0 px-2 py-1 text-xs text-[#231B15] focus:outline-none"
                           autoFocus
                         />
                         <button
                           type="button"
                           onClick={() => handleCommitRename(enc.id)}
                           aria-label="Simpan nama encounter"
-                          className="gba-btn p-1.5 bg-[#267347] hover:bg-[#2E8A56] text-white cursor-pointer"
+                          className="gba-btn p-1.5 bg-[#15803D] hover:bg-[#166534] border-[#14532D] text-white cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" />
                         </button>
@@ -1222,23 +1226,23 @@ export function InitiativeTable() {
                           type="button"
                           onClick={() => setEditingEncounterId(null)}
                           aria-label="Batal ubah nama"
-                          className="gba-btn p-1.5 bg-[#131A22] hover:bg-[#232F3E] text-slate-300 cursor-pointer"
+                          className="gba-btn p-1.5 bg-[#FFFDF9] hover:bg-[#EFE5D6] text-[#6D5848] cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ) : (
-                      <div className="font-display text-xs font-bold text-white truncate">
+                      <div className="font-display text-xs font-bold text-[#231B15] truncate">
                         {enc.title}
                       </div>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-300 font-mono tabular-nums">
-                      <span className="text-[#F6C445] font-bold">{roundLabel}</span>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#4B3B2E] font-mono tabular-nums">
+                      <span className="text-[#92400E] font-bold">{roundLabel}</span>
                       <span aria-hidden="true">·</span>
                       <span>{enc.state.entries.length} combatant</span>
                       <span aria-hidden="true">·</span>
-                      <span className="text-slate-400">
+                      <span className="text-[#6D5848]">
                         {enc.autoArchived ? 'Auto-arsip' : 'Snapshot'} · {timeLabel}
                       </span>
                     </div>
@@ -1260,7 +1264,7 @@ export function InitiativeTable() {
                     <button
                       type="button"
                       onClick={() => handleRestoreEncounter(enc.id, enc.title)}
-                      className="gba-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-[#090D12] bg-[#F6C445] hover:bg-[#FBD160] cursor-pointer whitespace-nowrap shrink-0"
+                      className="gba-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-[#92400E] bg-[#FEF3C7] hover:bg-[#FDE68A] border-[#D97706]/50 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Play className="w-3 h-3" />
                       <span>Muat</span>
@@ -1273,7 +1277,7 @@ export function InitiativeTable() {
                       }}
                       title="Ubah nama encounter"
                       aria-label={`Ubah nama ${enc.title}`}
-                      className="gba-btn w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center bg-[#131A22] hover:bg-[#232F3E] text-slate-300 hover:text-white cursor-pointer"
+                      className="gba-btn w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center bg-[#FFFDF9] hover:bg-[#EFE5D6] text-[#6D5848] hover:text-[#231B15] cursor-pointer"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
@@ -1282,7 +1286,7 @@ export function InitiativeTable() {
                       onClick={() => deleteSavedEncounter(enc.id)}
                       title="Hapus encounter dari riwayat"
                       aria-label={`Hapus ${enc.title}`}
-                      className="gba-btn w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center bg-[#131A22] hover:bg-[#4A1922] text-slate-400 hover:text-rose-300 cursor-pointer"
+                      className="gba-btn w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center bg-[#FFFDF9] hover:bg-rose-50 hover:border-rose-300 text-[#6D5848] hover:text-[#B91C1C] cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

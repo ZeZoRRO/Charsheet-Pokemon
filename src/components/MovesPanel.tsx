@@ -213,10 +213,10 @@ export function MovesPanel({
     <section className="space-y-3 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <h3 className="font-display text-sm font-bold text-slate-100">
+          <h3 className="font-display text-sm font-bold text-[#231B15]">
             Battle Moves ({pokemon.moves.length})
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-[#6D5848] mt-0.5">
             Aturan poke5e.app · Attack: Power + Prof (+{profBonus}) · STAB = Proficiency
           </p>
         </div>
@@ -224,7 +224,7 @@ export function MovesPanel({
         <button
           type="button"
           onClick={() => setShowAddForm((prev) => !prev)}
-          className="gba-btn min-h-[44px] sm:min-h-0 self-start sm:self-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-white bg-[#D62839] hover:bg-[#E63946] cursor-pointer shrink-0 whitespace-nowrap"
+          className="gba-btn min-h-[44px] sm:min-h-0 self-start sm:self-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer shrink-0 whitespace-nowrap"
         >
           {showAddForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
           <span>{showAddForm ? 'Close' : 'Add Move'}</span>
@@ -235,7 +235,7 @@ export function MovesPanel({
         <form onSubmit={handleCreateMove} className="gba-panel p-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Move Name</label>
+              <label className="block text-xs text-[#6D5848] mb-1">Move Name</label>
               <input
                 type="text"
                 required
@@ -245,16 +245,16 @@ export function MovesPanel({
                   setDraftFromCatalog(null);
                 }}
                 placeholder="e.g. Thunderbolt, Quick Attack"
-                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-white"
+                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-[#231B15]"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Type</label>
+              <label className="block text-xs text-[#6D5848] mb-1">Type</label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as PokemonType)}
-                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-white"
+                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-[#231B15]"
               >
                 {POKEMON_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -265,11 +265,11 @@ export function MovesPanel({
             </div>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Move Power</label>
+              <label className="block text-xs text-[#6D5848] mb-1">Move Power</label>
               <select
                 value={movePower}
                 onChange={(e) => setMovePower(e.target.value as AbilityKey)}
-                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-white"
+                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-[#231B15]"
               >
                 {ABILITY_KEYS.map((k) => (
                   <option key={k} value={k}>
@@ -280,20 +280,20 @@ export function MovesPanel({
             </div>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Damage Dice</label>
+              <label className="block text-xs text-[#6D5848] mb-1">Damage Dice</label>
               <input
                 type="text"
                 value={damageDice}
                 onChange={(e) => setDamageDice(e.target.value)}
                 placeholder="2d10 or empty"
-                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs font-mono text-white"
+                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs font-mono text-[#231B15]"
               />
             </div>
           </div>
 
           {catalogSuggestions.length > 0 && (
             <div className="space-y-1.5">
-              <span className="block text-[11px] text-slate-400">
+              <span className="block text-[11px] text-[#6D5848]">
                 Katalog resmi poke5e.app (otomatis isi dadu level {pokemon.level} &amp; modifier):
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -304,8 +304,8 @@ export function MovesPanel({
                     onClick={() => handleApplyCatalogMove(mv)}
                     className={`gba-btn px-2.5 py-1.5 sm:py-1 text-xs cursor-pointer whitespace-nowrap ${
                       draftFromCatalog?.name === mv.name
-                        ? 'bg-[#267347] text-white'
-                        : 'bg-[#141C24] text-[#38BDF8] hover:bg-[#223040]'
+                        ? 'bg-[#15803D] border-[#14532D] text-white'
+                        : 'bg-[#FFFDF9] text-[#0369A1] hover:bg-[#F5EFE2]'
                     }`}
                   >
                     {mv.name} · {mv.type}
@@ -317,11 +317,11 @@ export function MovesPanel({
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Damage Modifier</label>
+              <label className="block text-xs text-[#6D5848] mb-1">Damage Modifier</label>
               <select
                 value={damageModifierRule}
                 onChange={(e) => setDamageModifierRule(e.target.value as DamageModifierRule)}
-                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-white"
+                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-[#231B15]"
               >
                 {DAMAGE_MODIFIER_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -332,11 +332,11 @@ export function MovesPanel({
             </div>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Targeting</label>
+              <label className="block text-xs text-[#6D5848] mb-1">Targeting</label>
               <select
                 value={targeting}
                 onChange={(e) => setTargeting(e.target.value as TargetingMode)}
-                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-white"
+                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-[#231B15]"
               >
                 <option value="attack">Attack Roll</option>
                 <option value="save">Saving Throw DC</option>
@@ -348,11 +348,11 @@ export function MovesPanel({
 
             {(targeting === 'save' || targeting === 'both') && (
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Target Save</label>
+                <label className="block text-xs text-[#6D5848] mb-1">Target Save</label>
                 <select
                   value={saveAbility}
                   onChange={(e) => setSaveAbility(e.target.value as AbilityKey)}
-                  className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-white"
+                  className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-[#231B15]"
                 >
                   {ABILITY_KEYS.map((k) => (
                     <option key={k} value={k}>
@@ -364,46 +364,46 @@ export function MovesPanel({
             )}
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Max PP</label>
+              <label className="block text-xs text-[#6D5848] mb-1">Max PP</label>
               <input
                 type="number"
                 min={1}
                 max={40}
                 value={ppMax}
                 onChange={(e) => setPpMax(Math.max(1, parseInt(e.target.value || '10', 10)))}
-                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs font-mono text-white"
+                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs font-mono text-[#231B15]"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Range</label>
+              <label className="block text-xs text-[#6D5848] mb-1">Range</label>
               <input
                 type="text"
                 value={range}
                 onChange={(e) => setRange(e.target.value)}
-                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-white"
+                className="gba-well w-full px-2.5 py-2 sm:py-1.5 text-xs text-[#231B15]"
               />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4">
-              <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-[#231B15] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={stabEligible}
                   onChange={(e) => setStabEligible(e.target.checked)}
-                  className="rounded border-[#2A3848] bg-[#10161D] text-[#E63946]"
+                  className="rounded border-[#CBB59D] text-[#C62828]"
                 />
                 <span>Allow STAB (+{getProficiencyBonus(pokemon.level, pokemon.proficiencyOverride)})</span>
               </label>
 
-              <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-[#231B15] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={critRange === 19}
                   onChange={(e) => setCritRange(e.target.checked ? 19 : 20)}
-                  className="rounded border-[#2A3848] bg-[#10161D] text-[#F6C445]"
+                  className="rounded border-[#CBB59D] text-[#D97706]"
                 />
                 <span>Crit 19–20</span>
               </label>
@@ -411,20 +411,20 @@ export function MovesPanel({
 
             <button
               type="submit"
-              className="gba-btn px-4 py-2 text-xs font-semibold text-white bg-[#D62839] hover:bg-[#E63946] cursor-pointer"
+              className="gba-btn px-4 py-2 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer"
             >
               Save Move
             </button>
           </div>
 
           <div>
-            <label className="block text-xs text-slate-300 mb-1">Description</label>
+            <label className="block text-xs text-[#6D5848] mb-1">Description</label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Move rules, status effects, range..."
-              className="gba-well w-full px-2.5 py-1.5 text-xs text-white"
+              className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15]"
             />
           </div>
         </form>
@@ -432,7 +432,7 @@ export function MovesPanel({
 
       {pokemon.moves.length === 0 ? (
         <div className="gba-panel p-6 text-center">
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-[#6D5848]">
             Belum ada Move. Tambahkan Move untuk roll Attack &amp; Damage otomatis.
           </p>
         </div>
@@ -460,17 +460,17 @@ export function MovesPanel({
                       >
                         {move.type}
                       </span>
-                      <span aria-hidden="true" className="text-slate-500">
+                      <span aria-hidden="true" className="text-[#8C7664]">
                         ·
                       </span>
-                      <h4 className="font-display text-sm sm:text-base font-bold text-white">
+                      <h4 className="font-display text-sm sm:text-base font-bold text-[#231B15]">
                         {move.name}
                       </h4>
-                      <span aria-hidden="true" className="text-slate-500">
+                      <span aria-hidden="true" className="text-[#8C7664]">
                         ·
                       </span>
                       {hasMultiPower ? (
-                        <div className="inline-flex items-center gap-1 bg-[#111820] border border-[#253241] rounded-md p-0.5">
+                        <div className="inline-flex items-center gap-1 bg-[#F7F1E4] border border-[#D5C2AE] rounded-md p-0.5">
                           {move.powerOptions!.map((opt) => (
                             <button
                               key={opt}
@@ -479,8 +479,8 @@ export function MovesPanel({
                               title={`Use ${ABILITY_LABELS[opt].full} as Move Power`}
                               className={`px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded cursor-pointer transition-colors ${
                                 move.movePower === opt
-                                  ? 'bg-[#283747] text-[#F6C445]'
-                                  : 'text-slate-400 hover:text-slate-200'
+                                  ? 'bg-[#FFFDF9] text-[#B91C1C] border border-[#CBB59D]'
+                                  : 'text-[#6D5848] hover:text-[#231B15]'
                               }`}
                             >
                               {ABILITY_LABELS[opt].short}
@@ -488,13 +488,13 @@ export function MovesPanel({
                           ))}
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-300 font-medium">
+                        <span className="text-xs text-[#4B3B2E] font-medium">
                           {move.isAutoHit && move.powerOptions?.length === 0
                             ? 'Power: None'
                             : ABILITY_LABELS[move.movePower].short}
                         </span>
                       )}
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-[#6D5848]">
                         · {move.castingTime} · {move.range}
                         {isStab ? ` · STAB +${dmgInfo.stabBonus}` : ''}
                         {move.critRange && move.critRange < 20
@@ -504,7 +504,7 @@ export function MovesPanel({
                     </div>
 
                     {move.description && (
-                      <p className="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed break-words">
+                      <p className="text-xs sm:text-sm text-[#4B3B2E] mt-1.5 leading-relaxed break-words">
                         {move.description}
                       </p>
                     )}
@@ -512,21 +512,21 @@ export function MovesPanel({
 
                   {/* PP Stepper + Edit / Delete */}
                   <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 w-full sm:w-auto">
-                    <div className="gba-well flex items-center gap-1 px-2 py-1">
-                      <span className="font-mono text-[10px] font-bold text-[#F6C445] mr-0.5">
+                    <div className="gba-well flex items-center gap-1 px-2 py-0.5">
+                      <span className="font-mono text-[10px] font-bold text-[#9A3412] mr-0.5">
                         PP
                       </span>
                       <button
                         type="button"
                         aria-label={`Spend 1 PP for ${move.name}`}
                         onClick={() => onAdjustPp(move.id, -1)}
-                        className="w-8 h-8 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded hover:bg-[#263342] text-slate-200 cursor-pointer"
+                        className="w-8 h-8 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded hover:bg-[#EAE0CE] text-[#231B15] cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
                       <span
                         className={`font-mono tabular-nums text-xs font-bold px-1 ${
-                          move.ppCurrent === 0 ? 'text-[#F04848]' : 'text-white'
+                          move.ppCurrent === 0 ? 'text-[#C62828]' : 'text-[#231B15]'
                         }`}
                       >
                         {move.ppCurrent}/{move.ppMax}
@@ -535,7 +535,7 @@ export function MovesPanel({
                         type="button"
                         aria-label={`Restore 1 PP for ${move.name}`}
                         onClick={() => onAdjustPp(move.id, 1)}
-                        className="w-8 h-8 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded hover:bg-[#263342] text-slate-200 cursor-pointer"
+                        className="w-8 h-8 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded hover:bg-[#EAE0CE] text-[#231B15] cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -550,8 +550,8 @@ export function MovesPanel({
                         }
                         className={`gba-btn w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center cursor-pointer ${
                           isEditingThis
-                            ? 'bg-[#283747] text-[#F6C445]'
-                            : 'bg-[#131A22] hover:bg-[#253240] text-slate-400 hover:text-slate-100'
+                            ? 'bg-[#FEF3C7] border-[#D97706] text-[#92400E]'
+                            : 'bg-[#FFFDF9] hover:bg-[#F5EFE2] text-[#6D5848] hover:text-[#231B15]'
                         }`}
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -561,7 +561,7 @@ export function MovesPanel({
                         type="button"
                         aria-label={`Delete ${move.name}`}
                         onClick={() => onRemoveMove(move.id)}
-                        className="gba-btn w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center bg-[#131A22] hover:bg-[#4A1922] text-slate-400 hover:text-rose-300 cursor-pointer"
+                        className="gba-btn w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center bg-[#FFFDF9] hover:bg-rose-50 hover:border-rose-300 text-[#6D5848] hover:text-[#B91C1C] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -571,16 +571,16 @@ export function MovesPanel({
 
                 {/* Inline Move Rules Editor */}
                 {isEditingThis && (
-                  <div className="gba-well p-3 space-y-2.5 border border-[#38BDF8]/40">
+                  <div className="gba-well p-3 space-y-2.5 border border-[#0284C7]/50">
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">
+                        <label className="block text-[11px] text-[#6D5848] mb-1">
                           Move Power
                         </label>
                         <select
                           value={editPower}
                           onChange={(e) => setEditPower(e.target.value as AbilityKey)}
-                          className="gba-well w-full px-2 py-1.5 text-xs text-white"
+                          className="w-full rounded border border-[#CBB59D] bg-[#FFFDF9] px-2 py-1.5 text-xs text-[#231B15]"
                         >
                           {ABILITY_KEYS.map((k) => (
                             <option key={k} value={k}>
@@ -591,7 +591,7 @@ export function MovesPanel({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">
+                        <label className="block text-[11px] text-[#6D5848] mb-1">
                           Damage Dice
                         </label>
                         <input
@@ -599,18 +599,18 @@ export function MovesPanel({
                           value={editDice}
                           onChange={(e) => setEditDice(e.target.value)}
                           placeholder="e.g. 2d10"
-                          className="gba-well w-full px-2 py-1.5 text-xs font-mono text-white"
+                          className="w-full rounded border border-[#CBB59D] bg-[#FFFDF9] px-2 py-1.5 text-xs font-mono text-[#231B15]"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">
+                        <label className="block text-[11px] text-[#6D5848] mb-1">
                           Damage Bonus Rule
                         </label>
                         <select
                           value={editRule}
                           onChange={(e) => setEditRule(e.target.value as DamageModifierRule)}
-                          className="gba-well w-full px-2 py-1.5 text-xs text-white"
+                          className="w-full rounded border border-[#CBB59D] bg-[#FFFDF9] px-2 py-1.5 text-xs text-[#231B15]"
                         >
                           {DAMAGE_MODIFIER_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -621,13 +621,13 @@ export function MovesPanel({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">
+                        <label className="block text-[11px] text-[#6D5848] mb-1">
                           Targeting
                         </label>
                         <select
                           value={editTargeting}
                           onChange={(e) => setEditTargeting(e.target.value as TargetingMode)}
-                          className="gba-well w-full px-2 py-1.5 text-xs text-white"
+                          className="w-full rounded border border-[#CBB59D] bg-[#FFFDF9] px-2 py-1.5 text-xs text-[#231B15]"
                         >
                           <option value="attack">Attack Roll</option>
                           <option value="save">Saving Throw DC</option>
@@ -641,13 +641,13 @@ export function MovesPanel({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
                       {(editTargeting === 'save' || editTargeting === 'both') && (
                         <div>
-                          <label className="block text-[11px] text-slate-400 mb-1">
+                          <label className="block text-[11px] text-[#6D5848] mb-1">
                             Target Save
                           </label>
                           <select
                             value={editSaveAbility}
                             onChange={(e) => setEditSaveAbility(e.target.value as AbilityKey)}
-                            className="gba-well w-full px-2 py-1.5 text-xs text-white"
+                            className="w-full rounded border border-[#CBB59D] bg-[#FFFDF9] px-2 py-1.5 text-xs text-[#231B15]"
                           >
                             {ABILITY_KEYS.map((k) => (
                               <option key={k} value={k}>
@@ -659,7 +659,7 @@ export function MovesPanel({
                       )}
 
                       <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">
+                        <label className="block text-[11px] text-[#6D5848] mb-1">
                           Extra Atk Bonus
                         </label>
                         <input
@@ -668,12 +668,12 @@ export function MovesPanel({
                           onChange={(e) =>
                             setEditAtkBonus(parseInt(e.target.value || '0', 10) || 0)
                           }
-                          className="gba-well w-full px-2 py-1.5 text-xs font-mono text-white"
+                          className="w-full rounded border border-[#CBB59D] bg-[#FFFDF9] px-2 py-1.5 text-xs font-mono text-[#231B15]"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">
+                        <label className="block text-[11px] text-[#6D5848] mb-1">
                           Extra Dmg Bonus
                         </label>
                         <input
@@ -682,12 +682,12 @@ export function MovesPanel({
                           onChange={(e) =>
                             setEditDmgBonus(parseInt(e.target.value || '0', 10) || 0)
                           }
-                          className="gba-well w-full px-2 py-1.5 text-xs font-mono text-white"
+                          className="w-full rounded border border-[#CBB59D] bg-[#FFFDF9] px-2 py-1.5 text-xs font-mono text-[#231B15]"
                         />
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3 pb-1">
-                        <label className="inline-flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+                        <label className="inline-flex items-center gap-1.5 text-xs text-[#231B15] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={editStabEligible}
@@ -695,7 +695,7 @@ export function MovesPanel({
                           />
                           <span>STAB</span>
                         </label>
-                        <label className="inline-flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+                        <label className="inline-flex items-center gap-1.5 text-xs text-[#231B15] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={editCritRange === 19}
@@ -710,14 +710,14 @@ export function MovesPanel({
                       <button
                         type="button"
                         onClick={() => setEditingMoveId(null)}
-                        className="gba-btn px-3 py-1.5 text-xs text-slate-300 bg-[#18212B] hover:bg-[#232F3E] cursor-pointer"
+                        className="gba-btn px-3 py-1.5 text-xs text-[#4B3B2E] bg-[#FFFDF9] hover:bg-[#F5EFE2] cursor-pointer"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
                         onClick={() => saveEditMove(move)}
-                        className="gba-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#267347] hover:bg-[#2E8A56] cursor-pointer"
+                        className="gba-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#15803D] hover:bg-[#166534] border-[#14532D] cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Apply</span>
@@ -727,17 +727,17 @@ export function MovesPanel({
                 )}
 
                 {/* Battle Command Buttons */}
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-2 border-t border-[#263342]">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-2 border-t border-[#E6DAC8]">
                   {move.isAttack && (
                     <button
                       type="button"
                       onClick={() => onRollAttack(move)}
                       title={`1d20 + ${ABILITY_LABELS[move.movePower].short}(${formatSignedModifier(powerMod)}) + Prof(+${profBonus})${move.attackBonusOverride ? ` + Bonus(${formatSignedModifier(move.attackBonusOverride)})` : ''}`}
-                      className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-3 py-2 sm:py-1.5 text-xs font-semibold text-white bg-[#273545] hover:bg-[#324357] cursor-pointer whitespace-nowrap"
+                      className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-3 py-2 sm:py-1.5 text-xs font-semibold text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] cursor-pointer whitespace-nowrap"
                     >
-                      <Crosshair className="w-3.5 h-3.5 text-[#F6C445] shrink-0" />
+                      <Crosshair className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
                       <span>Attack</span>
-                      <span className="font-mono tabular-nums text-xs text-[#F6C445]">
+                      <span className="font-mono tabular-nums text-xs font-bold text-[#9A3412]">
                         {formatSignedModifier(atkBonus)}
                       </span>
                     </button>
@@ -746,18 +746,18 @@ export function MovesPanel({
                   {move.saveAbility && (
                     <div
                       title={`8 + Prof(+${profBonus}) + ${ABILITY_LABELS[move.movePower].short}(${formatSignedModifier(powerMod)})`}
-                      className="gba-well min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-3 py-2 sm:py-1.5 text-xs font-medium text-slate-200 whitespace-nowrap"
+                      className="gba-well min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-3 py-2 sm:py-1.5 text-xs font-medium text-[#231B15] whitespace-nowrap"
                     >
-                      <ShieldAlert className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                      <ShieldAlert className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
                       <span>{ABILITY_LABELS[move.saveAbility].short} Save</span>
-                      <span className="font-mono tabular-nums text-xs font-bold text-[#F6C445]">
+                      <span className="font-mono tabular-nums text-xs font-bold text-[#9A3412]">
                         DC {saveDc}
                       </span>
                     </div>
                   )}
 
                   {!move.isAttack && !move.saveAbility && move.isAutoHit && (
-                    <div className="gba-well min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium text-[#38D46A] whitespace-nowrap">
+                    <div className="gba-well min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium text-[#15803D] whitespace-nowrap">
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
                       <span>Auto-Hit</span>
                     </div>
@@ -773,7 +773,7 @@ export function MovesPanel({
                             ? `${effectiveDice} + ${dmgInfo.parts.join(' + ')}`
                             : effectiveDice
                         }
-                        className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-semibold text-white bg-[#C82838] hover:bg-[#E03546] cursor-pointer whitespace-nowrap"
+                        className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer whitespace-nowrap"
                       >
                         <Flame className="w-3.5 h-3.5 shrink-0" />
                         <span>Dmg</span>
@@ -789,7 +789,7 @@ export function MovesPanel({
                         type="button"
                         onClick={() => onRollDamage(move, true)}
                         title="Roll Critical Hit Damage (2× damage dice)"
-                        className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 text-xs font-bold text-[#090D12] bg-[#F6C445] hover:bg-[#FBD160] cursor-pointer whitespace-nowrap"
+                        className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 text-xs font-bold text-[#92400E] bg-[#FEF3C7] hover:bg-[#FDE68A] border-[#D97706]/60 cursor-pointer whitespace-nowrap"
                       >
                         <span>Crit 2×</span>
                       </button>
@@ -800,7 +800,7 @@ export function MovesPanel({
                     <button
                       type="button"
                       onClick={() => onAdjustPp(move.id, -1)}
-                      className="gba-btn col-span-2 min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-medium text-slate-100 bg-[#273545] hover:bg-[#324357] cursor-pointer whitespace-nowrap"
+                      className="gba-btn col-span-2 min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-medium text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] cursor-pointer whitespace-nowrap"
                     >
                       <span>Use Move (-1 PP)</span>
                     </button>
@@ -809,7 +809,7 @@ export function MovesPanel({
 
                 {/* Transparent Formula Readout */}
                 {(move.isAttack || effectiveDice) && (
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#6D5848]">
                     {move.isAttack && (
                       <span className="font-mono tabular-nums">
                         To-Hit: {ABILITY_LABELS[move.movePower].short}({formatSignedModifier(powerMod)}) + Prof(+{profBonus})

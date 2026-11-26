@@ -190,7 +190,7 @@ export default function App() {
   );
 
   return (
-    <div className="h-screen w-full bg-[#141A21] text-[#EDF2F7] flex flex-col overflow-hidden overflow-x-hidden">
+    <div className="h-screen w-full bg-[#FBF7EE] text-[#231B15] flex flex-col overflow-hidden overflow-x-hidden">
       <TopBar
         onOpenImport={() => setShowImportModal(true)}
         onExportJson={handleExportJson}
@@ -199,7 +199,7 @@ export default function App() {
       />
 
       {/* Desktop/Tablet Mode Switcher: Sheet | Initiative | History (lg+) */}
-      <div className="hidden lg:flex bg-[#18212B] border-b border-[#2B3949] px-4 lg:px-6 items-center justify-between gap-2 shrink-0">
+      <div className="hidden lg:flex bg-[#F4ECE0] border-b border-[#D5C2AE] px-4 lg:px-6 items-center justify-between gap-2 shrink-0">
         <div
           className="flex items-center gap-1.5 py-1.5 overflow-x-auto min-w-0"
           role="tablist"
@@ -212,12 +212,12 @@ export default function App() {
             onClick={() => handleSelectTab('sheet')}
             className={`gba-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'sheet'
-                ? 'bg-[#283747] text-white'
-                : 'bg-[#131A22] text-slate-400 hover:text-slate-100'
+                ? 'bg-[#FFFDF9] text-[#B91C1C] border-[#9E7352]'
+                : 'bg-transparent border-transparent text-[#6D5848] hover:text-[#231B15] hover:bg-[#FFFDF9]/60'
             }`}
           >
             {activeTab === 'sheet' ? (
-              <PixelCursor className="w-2.5 h-2.5 text-[#E63946]" />
+              <PixelCursor className="w-2.5 h-2.5 text-[#C62828]" />
             ) : (
               <ScrollText className="w-3.5 h-3.5" />
             )}
@@ -231,17 +231,17 @@ export default function App() {
             onClick={() => handleSelectTab('initiative')}
             className={`gba-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'initiative'
-                ? 'bg-[#283747] text-[#F6C445]'
-                : 'bg-[#131A22] text-slate-400 hover:text-slate-100'
+                ? 'bg-[#FFFDF9] text-[#9A3412] border-[#9E7352]'
+                : 'bg-transparent border-transparent text-[#6D5848] hover:text-[#231B15] hover:bg-[#FFFDF9]/60'
             }`}
           >
             {activeTab === 'initiative' ? (
-              <PixelCursor className="w-2.5 h-2.5 text-[#F6C445]" />
+              <PixelCursor className="w-2.5 h-2.5 text-[#D97706]" />
             ) : (
               <ListOrdered className="w-3.5 h-3.5" />
             )}
             <span>Initiative</span>
-            <span className="font-mono tabular-nums text-[11px] text-slate-300">
+            <span className="font-mono tabular-nums text-[11px] text-[#6D5848]">
               ({initiativeList.length})
             </span>
           </button>
@@ -253,21 +253,21 @@ export default function App() {
             onClick={() => handleSelectTab('history')}
             className={`gba-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'history'
-                ? 'bg-[#283747] text-[#38D46A]'
-                : 'bg-[#131A22] text-slate-400 hover:text-slate-100'
+                ? 'bg-[#FFFDF9] text-[#15803D] border-[#9E7352]'
+                : 'bg-transparent border-transparent text-[#6D5848] hover:text-[#231B15] hover:bg-[#FFFDF9]/60'
             }`}
           >
             {activeTab === 'history' ? (
-              <PixelCursor className="w-2.5 h-2.5 text-[#38D46A]" />
+              <PixelCursor className="w-2.5 h-2.5 text-[#16A34A]" />
             ) : (
               <History className="w-3.5 h-3.5" />
             )}
             <span>History</span>
-            <span className="font-mono tabular-nums text-[11px] text-slate-300">
+            <span className="font-mono tabular-nums text-[11px] text-[#6D5848]">
               ({rollLog.length})
             </span>
             {unreadCount > 0 && (
-              <span className="font-mono tabular-nums text-[10px] font-bold bg-[#F6C445] text-[#090D12] px-1.5 py-0.5 rounded leading-none">
+              <span className="font-mono tabular-nums text-[10px] font-bold bg-[#FEF3C7] border border-[#D97706] text-[#92400E] px-1.5 py-0.5 rounded leading-none">
                 +{unreadCount}
               </span>
             )}
@@ -283,17 +283,17 @@ export default function App() {
                 ? `Round ${initiativeRound} · Active Turn: ${currentTurn.characterName}`
                 : `Round ${initiativeRound} · Open Initiative Tracker`
             }
-            className="gba-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs bg-[#131A22] hover:bg-[#232F3E] text-[#F6C445] max-w-[220px] cursor-pointer shrink-0"
+            className="gba-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs bg-[#FFFDF9] hover:bg-[#F7F1E4] text-[#231B15] max-w-[220px] cursor-pointer shrink-0"
           >
-            <span className="font-mono tabular-nums font-bold text-[#090D12] bg-[#F6C445] px-1.5 py-0.5 rounded leading-none">
+            <span className="font-mono tabular-nums font-bold text-[#92400E] bg-[#FEF3C7] border border-[#D97706]/40 px-1.5 py-0.5 rounded leading-none">
               R{initiativeRound}
             </span>
             {currentTurn ? (
-              <span className="truncate text-slate-100 font-medium">
+              <span className="truncate text-[#231B15] font-medium">
                 ▶ {currentTurn.characterName}
               </span>
             ) : (
-              <span className="text-slate-300">Round {initiativeRound}</span>
+              <span className="text-[#6D5848]">Round {initiativeRound}</span>
             )}
           </button>
 
@@ -302,7 +302,7 @@ export default function App() {
               type="button"
               onClick={endCurrentTurn}
               title={`End Turn (${currentTurn?.characterName})`}
-              className="gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-white bg-[#D62839] hover:bg-[#E63946] cursor-pointer whitespace-nowrap shrink-0"
+              className="gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer whitespace-nowrap shrink-0"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>End Turn</span>
@@ -310,76 +310,6 @@ export default function App() {
           )}
         </div>
       </div>
-
-      {/* Dismissible Latest Roll Banner (< xl) */}
-      {latestRoll &&
-        activeTab !== 'history' &&
-        dismissedRollId !== latestRoll.id &&
-        (() => {
-          const rollDetail = formatCompactRollDetail(latestRoll);
-          const rollHeader =
-            latestRoll.category === 'initiative'
-              ? latestRoll.label && latestRoll.label.toLowerCase() !== 'initiative'
-                ? latestRoll.label
-                : 'Initiative'
-              : `${getRollCategoryLabel(latestRoll.category)}: ${latestRoll.label}`;
-
-          return (
-            <div
-              className={`xl:hidden px-3 sm:px-4 py-1.5 border-b border-[#2B3949] flex items-center justify-between gap-2 text-xs shrink-0 ${
-                latestRoll.visibility === 'hidden' ? 'bg-[#2A1D3D]' : 'bg-[#1C2530]'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => handleSelectTab('history')}
-                className="flex-1 min-w-0 flex items-center justify-between gap-2.5 text-left cursor-pointer"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-slate-200 leading-tight">
-                    {latestRoll.visibility === 'hidden' ? '[GM] ' : ''}
-                    <strong className="text-white">{latestRoll.characterName}</strong> —{' '}
-                    <span className="text-[#F6C445]">{rollHeader}</span>
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] font-mono tabular-nums text-slate-300 truncate leading-tight">
-                    {rollDetail.modeTag && (
-                      <span
-                        className={`px-1 py-[1px] rounded text-[9px] font-bold uppercase leading-none shrink-0 ${
-                          rollDetail.modeTag === 'ADV'
-                            ? 'bg-[#267347] text-white'
-                            : 'bg-[#A66316] text-white'
-                        }`}
-                      >
-                        {rollDetail.modeTag}
-                      </span>
-                    )}
-                    <span className="truncate">{rollDetail.diceBody}</span>
-                  </div>
-                </div>
-                <span
-                  className={`font-mono tabular-nums font-bold shrink-0 text-xs whitespace-nowrap ${
-                    latestRoll.isCrit
-                      ? 'text-[#38D46A]'
-                      : latestRoll.isFumble
-                        ? 'text-[#F04848]'
-                        : 'text-[#F6C445]'
-                  }`}
-                >
-                  → {latestRoll.total}
-                  {rollDetail.critTag ? ` · ${rollDetail.critTag}` : ''}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDismissedRollId(latestRoll.id)}
-                aria-label="Dismiss roll notification"
-                className="p-1 text-slate-400 hover:text-white shrink-0 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          );
-        })()}
 
       {/* Main Layout: Left Party Sidebar + Center Sheet/Initiative/History + Right Docked Log */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden relative">
@@ -400,12 +330,83 @@ export default function App() {
             <RollLogPanel onExpandTab={() => handleSelectTab('history')} />
           </div>
         )}
+
+        {/* Minimalist Bottom Roll Toast (< xl, matching reference screenshot) */}
+        {latestRoll &&
+          activeTab !== 'history' &&
+          dismissedRollId !== latestRoll.id &&
+          (() => {
+            const rollDetail = formatCompactRollDetail(latestRoll);
+            const rollHeader =
+              latestRoll.category === 'initiative'
+                ? latestRoll.label && latestRoll.label.toLowerCase() !== 'initiative'
+                  ? latestRoll.label
+                  : 'Initiative'
+                : `${getRollCategoryLabel(latestRoll.category)}: ${latestRoll.label}`;
+
+            return (
+              <div
+                className={`xl:hidden fixed bottom-[62px] lg:bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:w-[372px] z-30 rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_6px_18px_rgba(35,27,21,0.12)] ${
+                  latestRoll.visibility === 'hidden'
+                    ? 'bg-[#F5F0FA] border-[#7E22CE]'
+                    : 'bg-[#FFFDF9] border-[#8E5B37]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('history')}
+                  className="flex-1 min-w-0 text-left cursor-pointer"
+                >
+                  <div className="text-xs text-[#231B15] font-semibold truncate leading-snug">
+                    {latestRoll.visibility === 'hidden' ? '[GM] ' : ''}
+                    {latestRoll.characterName} ·{' '}
+                    <span className="font-medium text-[#6D5848]">{rollHeader}</span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5 min-w-0 font-mono tabular-nums text-xs leading-tight">
+                    {rollDetail.modeTag && (
+                      <span
+                        className={`px-1 py-[1px] rounded text-[10px] font-bold uppercase leading-none shrink-0 ${
+                          rollDetail.modeTag === 'ADV'
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-amber-100 text-amber-900 border border-amber-300'
+                        }`}
+                      >
+                        {rollDetail.modeTag}
+                      </span>
+                    )}
+                    <span className="truncate text-[#4B3B2E]">{rollDetail.diceBody}</span>
+                    <span
+                      className={`font-bold shrink-0 ${
+                        latestRoll.isCrit
+                          ? 'text-[#15803D]'
+                          : latestRoll.isFumble
+                            ? 'text-[#C62828]'
+                            : 'text-[#231B15]'
+                      }`}
+                    >
+                      → {latestRoll.total}
+                      {rollDetail.critTag ? ` · ${rollDetail.critTag}` : ''}
+                    </span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDismissedRollId(latestRoll.id)}
+                  aria-label="Close roll notification"
+                  className="px-2 py-1 text-xs font-medium text-[#6D5848] hover:text-[#231B15] shrink-0 cursor-pointer inline-flex items-center gap-1"
+                >
+                  <span className="hidden sm:inline">Close</span>
+                  <X className="w-3.5 h-3.5 sm:hidden" />
+                </button>
+              </div>
+            );
+          })()}
       </div>
 
       {/* Fixed Mobile Bottom Tab Bar (< lg) */}
       <nav
         aria-label="Mobile Workspace Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#18212B]/95 backdrop-blur-md border-t border-[#2B3949] pb-safe shadow-[0_-4px_20px_rgba(0,0,0,0.45)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFDF9]/95 backdrop-blur-sm border-t border-[#CBB59D] pb-safe"
       >
         <div className="grid grid-cols-3 h-14">
           <button
@@ -415,19 +416,19 @@ export default function App() {
             onClick={() => handleSelectTab('sheet')}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-semibold cursor-pointer transition-colors ${
               activeTab === 'sheet'
-                ? 'text-white bg-[#222E3C]'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'text-[#B91C1C] bg-[#FBF7EE]'
+                : 'text-[#6D5848] hover:text-[#231B15]'
             }`}
           >
             {activeTab === 'sheet' && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 inset-x-4 h-0.5 bg-[#E63946] rounded-full"
+                className="absolute top-0 inset-x-4 h-0.5 bg-[#C62828] rounded-full"
               />
             )}
             <ScrollText
               className={`w-4 h-4 ${
-                activeTab === 'sheet' ? 'text-[#E63946]' : 'text-slate-400'
+                activeTab === 'sheet' ? 'text-[#C62828]' : 'text-[#6D5848]'
               }`}
             />
             <span className="whitespace-nowrap">Sheet</span>
@@ -440,24 +441,24 @@ export default function App() {
             onClick={() => handleSelectTab('initiative')}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-semibold cursor-pointer transition-colors ${
               activeTab === 'initiative'
-                ? 'text-[#F6C445] bg-[#222E3C]'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'text-[#9A3412] bg-[#FBF7EE]'
+                : 'text-[#6D5848] hover:text-[#231B15]'
             }`}
           >
             {activeTab === 'initiative' && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 inset-x-4 h-0.5 bg-[#F6C445] rounded-full"
+                className="absolute top-0 inset-x-4 h-0.5 bg-[#D97706] rounded-full"
               />
             )}
             <div className="relative inline-flex items-center">
               <ListOrdered
                 className={`w-4 h-4 ${
-                  activeTab === 'initiative' ? 'text-[#F6C445]' : 'text-slate-400'
+                  activeTab === 'initiative' ? 'text-[#D97706]' : 'text-[#6D5848]'
                 }`}
               />
               {initiativeList.length > 0 && (
-                <span className="ml-1 font-mono tabular-nums text-[10px] font-bold px-1 rounded bg-[#10161D] text-[#F6C445]">
+                <span className="ml-1 font-mono tabular-nums text-[10px] font-bold px-1 rounded bg-[#FEF3C7] border border-[#D97706]/40 text-[#92400E]">
                   {initiativeList.length}
                 </span>
               )}
@@ -474,29 +475,29 @@ export default function App() {
             onClick={() => handleSelectTab('history')}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-semibold cursor-pointer transition-colors ${
               activeTab === 'history'
-                ? 'text-[#38D46A] bg-[#222E3C]'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'text-[#15803D] bg-[#FBF7EE]'
+                : 'text-[#6D5848] hover:text-[#231B15]'
             }`}
           >
             {activeTab === 'history' && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 inset-x-4 h-0.5 bg-[#38D46A] rounded-full"
+                className="absolute top-0 inset-x-4 h-0.5 bg-[#16A34A] rounded-full"
               />
             )}
             <div className="relative inline-flex items-center">
               <History
                 className={`w-4 h-4 ${
-                  activeTab === 'history' ? 'text-[#38D46A]' : 'text-slate-400'
+                  activeTab === 'history' ? 'text-[#16A34A]' : 'text-[#6D5848]'
                 }`}
               />
               {unreadCount > 0 ? (
-                <span className="ml-1 font-mono tabular-nums text-[10px] font-bold px-1 rounded bg-[#F6C445] text-[#090D12]">
+                <span className="ml-1 font-mono tabular-nums text-[10px] font-bold px-1 rounded bg-[#FEF3C7] border border-[#D97706]/40 text-[#92400E]">
                   +{unreadCount}
                 </span>
               ) : (
                 rollLog.length > 0 && (
-                  <span className="ml-1 font-mono tabular-nums text-[10px] text-slate-400">
+                  <span className="ml-1 font-mono tabular-nums text-[10px] text-[#6D5848]">
                     {rollLog.length}
                   </span>
                 )

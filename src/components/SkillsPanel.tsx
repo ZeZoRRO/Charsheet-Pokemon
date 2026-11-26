@@ -50,10 +50,10 @@ export function SkillsPanel({
     <section className="gba-panel p-3.5 sm:p-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
         <div>
-          <h3 className="font-display text-sm font-bold text-slate-100">
+          <h3 className="font-display text-sm font-bold text-[#231B15]">
             Skills
           </h3>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#6D5848]">
             {isEditing
               ? 'Tap ikon Prof/Exp untuk ubah proficiency'
               : 'Tap skill untuk roll check'}
@@ -61,14 +61,14 @@ export function SkillsPanel({
         </div>
 
         <div className="relative w-full sm:w-48">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[#8C7664] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter skills..."
             aria-label="Filter skills"
-            className="gba-well pl-8 pr-3 py-2 sm:py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none w-full"
+            className="gba-well pl-8 pr-3 py-2 sm:py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none w-full"
           />
         </div>
       </div>
@@ -82,7 +82,7 @@ export function SkillsPanel({
           return (
             <div
               key={skill}
-              className="gba-well flex items-center justify-between gap-2 px-2.5 min-h-[44px] sm:min-h-[38px] py-1.5 hover:bg-[#1A232E] transition-colors"
+              className="flex items-center justify-between gap-2 px-2.5 min-h-[44px] sm:min-h-[38px] py-1 rounded-lg border border-[#DFD2C0] bg-[#FFFDF9] hover:bg-[#F7F1E4] transition-colors"
             >
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <button
@@ -93,12 +93,12 @@ export function SkillsPanel({
                       ? 'Cycle None / Proficient / Expertise'
                       : `Roll ${skill}`
                   }
-                  className={`px-2 py-1 sm:py-0.5 rounded font-mono text-[11px] font-bold border border-[#090D12] shrink-0 cursor-pointer ${
+                  className={`px-2 py-1 sm:py-0.5 rounded font-mono text-[11px] font-bold border shrink-0 cursor-pointer ${
                     profState === 'expertise'
-                      ? 'bg-[#F6C445] text-[#090D12]'
+                      ? 'bg-[#FEF3C7] text-[#92400E] border-[#D97706]'
                       : profState === 'proficient'
-                        ? 'bg-[#267347] text-white'
-                        : 'bg-[#18212B] text-slate-400 hover:text-slate-200'
+                        ? 'bg-emerald-50 text-[#15803D] border-emerald-400'
+                        : 'bg-[#F7F1E4] text-[#8C7664] border-[#D5C2AE] hover:text-[#231B15]'
                   }`}
                 >
                   {PROF_LABEL[profState]}
@@ -108,10 +108,10 @@ export function SkillsPanel({
                   onClick={() => onRollSkill(skill)}
                   className="text-left min-w-0 flex-1 flex items-center gap-1.5 cursor-pointer truncate min-h-[36px]"
                 >
-                  <span className="text-xs sm:text-[13px] font-medium text-slate-100 truncate hover:text-white">
+                  <span className="text-xs sm:text-[13px] font-medium text-[#231B15] truncate">
                     {skill}
                   </span>
-                  <span className="text-[11px] text-slate-400 shrink-0">
+                  <span className="text-[11px] text-[#6D5848] shrink-0">
                     ({ABILITY_LABELS[abilityKey].short})
                   </span>
                 </button>
@@ -120,7 +120,7 @@ export function SkillsPanel({
               <button
                 type="button"
                 onClick={() => onRollSkill(skill)}
-                className="gba-btn font-mono tabular-nums text-xs font-bold text-white bg-[#232F3E] hover:bg-[#2F3F52] px-3 py-1.5 sm:py-1 shrink-0 cursor-pointer"
+                className="gba-btn font-mono tabular-nums text-xs font-bold text-[#231B15] bg-[#F7F1E4] hover:bg-[#EDE3D2] px-3 py-1.5 sm:py-1 shrink-0 cursor-pointer"
               >
                 {formatSignedModifier(mod)}
               </button>
