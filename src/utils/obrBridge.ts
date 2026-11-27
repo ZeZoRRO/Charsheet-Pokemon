@@ -20,7 +20,31 @@ export const ROOM_INITIATIVE_METADATA_KEY =
 export const PLAYER_INITIATIVE_BACKUP_KEY =
   'com.pokemon5e.character-sheet/initiative-backup';
 export const HUD_POPOVER_ID = 'com.pokemon5e.character-sheet/initiative-hud';
+export const HUD_CONTROL_CHANNEL = 'pokemon5e-hud-control';
+const HUD_POSITION_STORAGE_KEY = 'pokemon5e-hud-position';
 export type HudPlacement = 'right-of-tabs' | 'below-tabs';
+export interface HudPosition {
+  left: number;
+  top: number;
+}
+export type HudControlMessage =
+  | {
+      type: 'MOVE_HUD';
+      left: number;
+      top: number;
+      entryCount: number;
+      collapsed: boolean;
+      placement: HudPlacement;
+    }
+  | {
+      type: 'RESET_HUD';
+      entryCount: number;
+      collapsed: boolean;
+      placement: HudPlacement;
+    }
+  | {
+      type: 'HUD_ACK';
+    };
 
 export interface ObrBridgeCallbacks {
   onObrStateChange: (state: ObrState) => void;
@@ -167,8 +191,8 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
 
   OBR.onReady(() => {
     void syncPlayerAndRoom();
-    void OBR.action.setWidth(540);
-    void OBR.action.setHeight(640);
+    void OBR.action.setWidth(420);
+    void OBR.action.setHeight(600);
     void OBR.action.setBadgeText(undefined).catch(() => {});
 
     unsubPlayer = OBR.player.onChange((player) => {
@@ -364,6 +388,44 @@ export async function setObrPopoverSize(
 
 const DESKTOP_TABS_RIGHT_ANCHOR_X = 264;
 
+export function loadSavedHudPosition(): HudPosition | null {
+  try {
+    const raw = localStorage.getItem(HUD_POSITION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<HudPosition>;
+    if (
+      typeof parsed.left === 'number' &&
+      Number.isFinite(parsed.left) &&
+      typeof parsed.top === 'number' &&
+      Number.isFinite(parsed.top)
+    ) {
+      return { left: Math.round(parsed.left), top: Math.round(parsed.top) };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveHudPosition(pos: HudPosition): void {
+  try {
+    localStorage.setItem(
+      HUD_POSITION_STORAGE_KEY,
+      JSON.stringify({ left: Math.round(pos.left), top: Math.round(pos.top) })
+    );
+  } catch {
+    // Ignore storage quota / iframe restrictions
+  }
+}
+
+export function clearSavedHudPosition(): void {
+  try {
+    localStorage.removeItem(HUD_POSITION_STORAGE_KEY);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 export function getHudDimensions(
   entryCount: number,
   collapsed = false,
@@ -375,43 +437,89 @@ export function getHudDimensions(
 
   if (collapsed) {
     if (isMobile) {
-      // Fit cleanly between the left extension dock (~190px) and top-right chevron (~58px)
-      const availableTopGap = Math.max(124, safeViewport - 254);
+      const availableTopGap = Math.max(132, safeViewport - 246);
       return {
-        width: Math.min(204, availableTopGap),
+        width: Math.min(224, availableTopGap),
         height: 46,
       };
     }
-    return { width: 214, height: 48 };
+    return { width: 232, height: 48 };
   }
 
   if (entryCount === 0) {
     return {
-      width: isMobile ? Math.min(250, safeViewport - 20) : 260,
+      width: isMobile ? Math.min(256, safeViewport - 20) : 268,
       height: 48,
     };
   }
 
+  // Strictly size floating HUD for at most 3 portraits (Prev/Done · Active · Next)
+  const visibleSlots = Math.min(3, Math.max(1, entryCount));
+
   if (isMobile) {
-    const maxMobileWidth = Math.max(240, safeViewport - 20);
-    const visibleSlots = Math.min(5, Math.max(1, entryCount));
-    const idealWidth = 136 + visibleSlots * 52;
+    const maxMobileWidth = Math.max(248, safeViewport - 20);
+    const idealWidth = 138 + visibleSlots * 64;
     return {
       width: Math.min(maxMobileWidth, Math.max(248, idealWidth)),
-      height: 92,
+      height: 112,
     };
   }
 
-  const rightUiReserve = safeViewport < 960 ? 200 : 256;
+  const rightUiReserve = safeViewport < 960 ? 180 : 220;
   const maxDesktopWidth =
     placement === 'right-of-tabs'
-      ? Math.min(580, Math.max(264, safeViewport - DESKTOP_TABS_RIGHT_ANCHOR_X - rightUiReserve))
-      : Math.min(640, Math.max(300, safeViewport - 32));
-  const visibleSlots = Math.min(7, Math.max(1, entryCount));
-  const idealDesktopWidth = 166 + visibleSlots * 62;
+      ? Math.min(410, Math.max(264, safeViewport - DESKTOP_TABS_RIGHT_ANCHOR_X - rightUiReserve))
+      : Math.min(420, Math.max(280, safeViewport - 32));
+  const idealDesktopWidth = 162 + visibleSlots * 70;
   return {
-    width: Math.min(maxDesktopWidth, Math.max(260, idealDesktopWidth)),
-    height: 96,
+    width: Math.min(maxDesktopWidth, Math.max(264, idealDesktopWidth)),
+    height: 118,
+  };
+}
+
+export function computeDefaultHudAnchor(
+  placement: HudPlacement,
+  width: number,
+  viewportWidth: number,
+  targetCollapsed: boolean
+): { anchorPosition: HudPosition; useMobileTopRightGap: boolean } {
+  const isMobile = viewportWidth < 680;
+  const useMobileTopRightGap =
+    isMobile && placement === 'right-of-tabs' && targetCollapsed;
+
+  const anchorPosition =
+    placement === 'right-of-tabs'
+      ? isMobile
+        ? targetCollapsed
+          ? { left: Math.max(width + 12, viewportWidth - 62), top: 10 }
+          : { left: 10, top: 58 }
+        : {
+            left: Math.min(
+              DESKTOP_TABS_RIGHT_ANCHOR_X,
+              Math.max(210, viewportWidth - width - 200)
+            ),
+            top: 12,
+          }
+      : isMobile
+        ? { left: 10, top: 58 }
+        : { left: 16, top: 68 };
+
+  return { anchorPosition, useMobileTopRightGap };
+}
+
+function clampHudPosition(
+  pos: HudPosition,
+  width: number,
+  height: number,
+  viewportWidth: number,
+  viewportHeight: number
+): HudPosition {
+  const minMargin = 8;
+  const maxLeft = Math.max(minMargin, viewportWidth - width - minMargin);
+  const maxTop = Math.max(minMargin, viewportHeight - height - minMargin);
+  return {
+    left: Math.round(Math.max(minMargin, Math.min(pos.left, maxLeft))),
+    top: Math.round(Math.max(minMargin, Math.min(pos.top, maxTop))),
   };
 }
 
@@ -454,17 +562,18 @@ export async function resizeInitiativeHudPopover(
 
 export async function openInitiativeHudPopover(
   placement: HudPlacement = 'right-of-tabs',
-  entryCount = 4,
-  collapsedOverride?: boolean
+  entryCount = 3,
+  collapsedOverride?: boolean,
+  positionOverride?: HudPosition | null
 ): Promise<boolean> {
   if (!OBR.isAvailable || !OBR.isReady) return false;
   try {
-    const viewportWidth = await OBR.viewport.getWidth().catch(() => 1280);
-    const isMobile = viewportWidth < 680;
+    const [viewportWidth, viewportHeight] = await Promise.all([
+      OBR.viewport.getWidth().catch(() => 1280),
+      OBR.viewport.getHeight().catch(() => 720),
+    ]);
     const targetCollapsed =
-      typeof collapsedOverride === 'boolean'
-        ? collapsedOverride
-        : placement === 'right-of-tabs';
+      typeof collapsedOverride === 'boolean' ? collapsedOverride : false;
 
     const { width, height } = getHudDimensions(
       entryCount,
@@ -472,29 +581,25 @@ export async function openInitiativeHudPopover(
       viewportWidth,
       placement
     );
-    const useMobileTopRightGap =
-      isMobile && placement === 'right-of-tabs' && targetCollapsed;
 
-    const anchorPosition =
-      placement === 'right-of-tabs'
-        ? isMobile
-          ? targetCollapsed
-            ? { left: Math.max(width + 12, viewportWidth - 62), top: 10 }
-            : { left: 10, top: 58 }
-          : {
-              left: Math.min(
-                DESKTOP_TABS_RIGHT_ANCHOR_X,
-                Math.max(210, viewportWidth - width - 200)
-              ),
-              top: 12,
-            }
-        : isMobile
-          ? { left: 10, top: 58 }
-          : { left: 16, top: 68 };
+    const savedCustomPos =
+      positionOverride !== undefined ? positionOverride : loadSavedHudPosition();
+    const defaultDock = computeDefaultHudAnchor(
+      placement,
+      width,
+      viewportWidth,
+      targetCollapsed
+    );
+
+    const hasCustomPos = Boolean(savedCustomPos);
+    const anchorPosition = savedCustomPos
+      ? clampHudPosition(savedCustomPos, width, height, viewportWidth, viewportHeight)
+      : defaultDock.anchorPosition;
+    const useMobileTopRightGap = !hasCustomPos && defaultDock.useMobileTopRightGap;
 
     await OBR.popover.open({
       id: HUD_POPOVER_ID,
-      url: `/hud.html?placement=${placement}&collapsed=${targetCollapsed ? '1' : '0'}`,
+      url: `/hud.html?placement=${placement}&collapsed=${targetCollapsed ? '1' : '0'}&left=${anchorPosition.left}&top=${anchorPosition.top}`,
       width,
       height,
       anchorReference: 'POSITION',
@@ -510,6 +615,150 @@ export async function openInitiativeHudPopover(
   } catch {
     return false;
   }
+}
+
+export async function repositionInitiativeHudPopover(
+  pos: HudPosition,
+  entryCount: number,
+  collapsed: boolean,
+  placement: HudPlacement = 'right-of-tabs'
+): Promise<boolean> {
+  if (!OBR.isAvailable || !OBR.isReady) return false;
+  try {
+    const [viewportWidth, viewportHeight] = await Promise.all([
+      OBR.viewport.getWidth().catch(() => 1280),
+      OBR.viewport.getHeight().catch(() => 720),
+    ]);
+    const { width, height } = getHudDimensions(
+      entryCount,
+      collapsed,
+      viewportWidth,
+      placement
+    );
+    const clamped = clampHudPosition(
+      pos,
+      width,
+      height,
+      viewportWidth,
+      viewportHeight
+    );
+    saveHudPosition(clamped);
+    await OBR.popover.close(HUD_POPOVER_ID).catch(() => {});
+    return await openInitiativeHudPopover(placement, entryCount, collapsed, clamped);
+  } catch {
+    return false;
+  }
+}
+
+function sendHudControlWithFallback(
+  message: Extract<HudControlMessage, { type: 'MOVE_HUD' | 'RESET_HUD' }>,
+  fallback: () => Promise<void>
+): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof BroadcastChannel === 'undefined') {
+      void fallback().finally(resolve);
+      return;
+    }
+
+    let settled = false;
+    const channel = new BroadcastChannel(HUD_CONTROL_CHANNEL);
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      channel.close();
+      void fallback().finally(resolve);
+    }, 180);
+
+    channel.onmessage = (event: MessageEvent<HudControlMessage>) => {
+      if (event.data?.type === 'HUD_ACK' && !settled) {
+        settled = true;
+        window.clearTimeout(timer);
+        channel.close();
+        resolve();
+      }
+    };
+
+    channel.postMessage(message);
+  });
+}
+
+export async function moveInitiativeHudPopover(
+  deltaX: number,
+  deltaY: number,
+  entryCount: number,
+  collapsed: boolean,
+  placement: HudPlacement = 'right-of-tabs',
+  currentAnchor?: HudPosition | null
+): Promise<HudPosition | null> {
+  if (!OBR.isAvailable || !OBR.isReady) return null;
+  try {
+    const [viewportWidth, viewportHeight] = await Promise.all([
+      OBR.viewport.getWidth().catch(() => 1280),
+      OBR.viewport.getHeight().catch(() => 720),
+    ]);
+    const { width, height } = getHudDimensions(
+      entryCount,
+      collapsed,
+      viewportWidth,
+      placement
+    );
+    const basePos =
+      loadSavedHudPosition() ||
+      currentAnchor ||
+      computeDefaultHudAnchor(placement, width, viewportWidth, collapsed)
+        .anchorPosition;
+
+    const nextPos = clampHudPosition(
+      {
+        left: basePos.left + deltaX,
+        top: basePos.top + deltaY,
+      },
+      width,
+      height,
+      viewportWidth,
+      viewportHeight
+    );
+
+    saveHudPosition(nextPos);
+    await sendHudControlWithFallback(
+      {
+        type: 'MOVE_HUD',
+        left: nextPos.left,
+        top: nextPos.top,
+        entryCount,
+        collapsed,
+        placement,
+      },
+      async () => {
+        await OBR.popover.close(HUD_POPOVER_ID).catch(() => {});
+        await openInitiativeHudPopover(placement, entryCount, collapsed, nextPos);
+      }
+    );
+    return nextPos;
+  } catch {
+    return null;
+  }
+}
+
+export async function resetInitiativeHudPopover(
+  entryCount: number,
+  collapsed: boolean,
+  placement: HudPlacement = 'right-of-tabs'
+): Promise<void> {
+  clearSavedHudPosition();
+  if (!OBR.isAvailable || !OBR.isReady) return;
+  await sendHudControlWithFallback(
+    {
+      type: 'RESET_HUD',
+      entryCount,
+      collapsed,
+      placement,
+    },
+    async () => {
+      await OBR.popover.close(HUD_POPOVER_ID).catch(() => {});
+      await openInitiativeHudPopover(placement, entryCount, collapsed, null);
+    }
+  );
 }
 
 export async function closeInitiativeHudPopover(): Promise<void> {

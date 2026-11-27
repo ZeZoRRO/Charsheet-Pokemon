@@ -12,11 +12,16 @@ import {
   subscribeCrossFrameInitiative,
 } from './utils/initiativePersistence';
 import {
+  clearSavedHudPosition,
   closeInitiativeHudPopover,
   extractPlayerInitiativeBackup,
   extractRoomInitiative,
   HudPlacement,
+  HudPosition,
+  loadSavedHudPosition,
+  moveInitiativeHudPopover,
   openInitiativeHudPopover,
+  resetInitiativeHudPopover,
   resizeInitiativeHudPopover,
   syncInitiativeToObr,
   syncPlayerInitiativeBackupToObr,
@@ -80,6 +85,15 @@ function FloatingHudApp() {
       : null;
   const initialPlacementParam = urlParams?.get('placement');
   const initialCollapsedParam = urlParams?.get('collapsed');
+  const initialLeftParam = Number(urlParams?.get('left'));
+  const initialTopParam = Number(urlParams?.get('top'));
+  const initialPosition: HudPosition | null =
+    Number.isFinite(initialLeftParam) &&
+    Number.isFinite(initialTopParam) &&
+    urlParams?.has('left') &&
+    urlParams?.has('top')
+      ? { left: initialLeftParam, top: initialTopParam }
+      : loadSavedHudPosition();
 
   const [initState, setInitState] = useState<InitiativeSyncState>({
     entries: [],
@@ -90,6 +104,7 @@ function FloatingHudApp() {
   const savedEncountersRef = useRef<SavedEncounter[]>([]);
   const initStateRef = useRef<InitiativeSyncState>(initState);
   initStateRef.current = initState;
+  const hudPositionRef = useRef<HudPosition | null>(initialPosition);
 
   const [playerId, setPlayerId] = useState<string>('obr-player');
   const [playerRole, setPlayerRole] = useState<'GM' | 'PLAYER'>('PLAYER');
@@ -280,7 +295,29 @@ function FloatingHudApp() {
     const nextPlacement: HudPlacement =
       placement === 'right-of-tabs' ? 'below-tabs' : 'right-of-tabs';
     setPlacement(nextPlacement);
-    void openInitiativeHudPopover(nextPlacement, initState.entries.length, collapsed);
+    clearSavedHudPosition();
+    hudPositionRef.current = null;
+    void resetInitiativeHudPopover(initState.entries.length, collapsed, nextPlacement);
+  };
+
+  const handleMoveHud = async (deltaX: number, deltaY: number) => {
+    const nextPos = await moveInitiativeHudPopover(
+      deltaX,
+      deltaY,
+      initState.entries.length,
+      collapsed,
+      placement,
+      hudPositionRef.current
+    );
+    if (nextPos) {
+      hudPositionRef.current = nextPos;
+    }
+  };
+
+  const handleResetHudPosition = async () => {
+    clearSavedHudPosition();
+    hudPositionRef.current = null;
+    await resetInitiativeHudPopover(initState.entries.length, collapsed, placement);
   };
 
   const handleCloseHud = () => {
@@ -293,7 +330,10 @@ function FloatingHudApp() {
   };
 
   const alignEnd =
-    isMobileViewport && placement === 'right-of-tabs' && collapsed;
+    isMobileViewport &&
+    placement === 'right-of-tabs' &&
+    collapsed &&
+    !loadSavedHudPosition();
 
   return (
     <div
@@ -315,6 +355,8 @@ function FloatingHudApp() {
         onEndTurn={handleEndTurn}
         onSelectTurn={handleSelectTurn}
         onTogglePlacement={handleTogglePlacement}
+        onMoveHud={(dx, dy) => void handleMoveHud(dx, dy)}
+        onResetHudPosition={() => void handleResetHudPosition()}
         onCloseHud={handleCloseHud}
       />
     </div>

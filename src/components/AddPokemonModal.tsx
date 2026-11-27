@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCharacterStore } from '../store/useCharacterStore';
 import { PokemonType } from '../types/pokemon5e';
 import {
@@ -27,6 +27,16 @@ export function AddPokemonModal({ onClose }: AddPokemonModalProps) {
   const [hpMax, setHpMax] = useState(20);
   const [ac, setAc] = useState(13);
   const [speed, setSpeed] = useState(30);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,13 +96,18 @@ export function AddPokemonModal({ onClose }: AddPokemonModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#231B15]/45 dark:bg-black/70 backdrop-blur-[1px] flex items-center justify-center p-4"
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-[#231B15]/45 dark:bg-black/70 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-pokemon-title"
     >
-      <form onSubmit={handleSubmit} className="gba-panel w-full max-w-lg overflow-hidden shadow-xl">
-        <div className="px-5 py-3.5 bg-[#B91C1C] dark:bg-[#7F1D1D] border-b border-[#8C1D1D] dark:border-[#5C1414] flex items-center justify-between">
+      <form
+        onSubmit={handleSubmit}
+        onClick={(e) => e.stopPropagation()}
+        className="gba-panel w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden shadow-xl"
+      >
+        <div className="shrink-0 px-4 sm:px-5 py-3 bg-[#B91C1C] dark:bg-[#7F1D1D] border-b border-[#8C1D1D] dark:border-[#5C1414] flex items-center justify-between">
           <h2
             id="add-pokemon-title"
             className="font-display text-sm font-bold text-white uppercase tracking-wide"
@@ -103,13 +118,14 @@ export function AddPokemonModal({ onClose }: AddPokemonModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close Modal"
+            title="Tutup"
             className="gba-btn p-1.5 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F4ECE0] dark:hover:bg-[#322B26] border-[#8C1D1D] dark:border-[#4A3F35] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 bg-[#FFFDF9] dark:bg-[#1E1A17]">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5 bg-[#FFFDF9] dark:bg-[#1E1A17]">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-[#4B3B2E] dark:text-[#CFC1B2] mb-1">Nickname</label>
@@ -249,7 +265,7 @@ export function AddPokemonModal({ onClose }: AddPokemonModalProps) {
           </div>
         </div>
 
-        <div className="px-5 py-3 border-t border-[#D5C2AE] dark:border-[#3E342D] bg-[#F4ECE0] dark:bg-[#1A1613] flex justify-end gap-2">
+        <div className="shrink-0 px-4 sm:px-5 py-3 border-t border-[#D5C2AE] dark:border-[#3E342D] bg-[#F4ECE0] dark:bg-[#1A1613] flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}

@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from 'react';
 import { selectActiveCharacter, useCharacterStore } from '../store/useCharacterStore';
 import { InitiativeEntry } from '../types/pokemon5e';
 import {
+  clearSavedHudPosition,
   closeInitiativeHudPopover,
   HudPlacement,
   isInitiativeHudOpen,
@@ -38,6 +39,7 @@ import {
   isStatusConditionActive,
   normalizeStatusCondition,
 } from '../utils/pokemon5eRules';
+import { InitiativeTurnStrip } from './InitiativeTurnStrip';
 import { PixelCursor, PokeballIcon } from './PokemonAccessories';
 
 function parseHpRatio(
@@ -272,8 +274,9 @@ export function InitiativeTable() {
     const nextPlacement: HudPlacement =
       hudPlacement === 'right-of-tabs' ? 'below-tabs' : 'right-of-tabs';
     setHudPlacement(nextPlacement);
+    clearSavedHudPosition();
     if (hudOpen && obrState.isAvailable) {
-      await openInitiativeHudPopover(nextPlacement, initiativeList.length);
+      await openInitiativeHudPopover(nextPlacement, initiativeList.length, undefined, null);
     }
   };
 
@@ -395,6 +398,23 @@ export function InitiativeTable() {
       ref={mainScrollRef}
       className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-5 pb-20 lg:pb-6 space-y-3 gba-canvas-bg"
     >
+      {/* Persistent 3-Portrait Turn Spotlight (DONE · TURN · NEXT) */}
+      {liveEntries.length > 0 && (
+        <InitiativeTurnStrip
+          entries={liveEntries}
+          turnIndex={initiativeTurnIndex}
+          round={initiativeRound}
+          currentPlayerId={obrState.playerId}
+          playerRole={obrState.role}
+          isObrConnected={obrState.isAvailable}
+          spotlightOnly
+          onEndTurn={endCurrentTurn}
+          onSelectTurn={setInitiativeTurnIndex}
+          onPrevTurn={prevInitiativeTurn}
+          onNextTurn={nextInitiativeTurn}
+        />
+      )}
+
       {/* Header, Round Tracker & Turn Controls */}
       <section className="gba-panel p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -637,6 +657,21 @@ export function InitiativeTable() {
             onSubmit={handleAddNpc}
             className="pt-3 border-t border-[#E6DAC8] dark:border-[#3E342D] space-y-2.5"
           >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-xs font-bold text-[#231B15] dark:text-[#F3ECE1]">
+                Tambah NPC / Wild Pokémon
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                aria-label="Tutup form NPC"
+                title="Tutup form NPC"
+                className="w-7 h-7 rounded border border-[#D5C2AE] dark:border-[#3E342D] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] inline-flex items-center justify-center text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
             <div>
               <label className="block text-xs font-medium text-[#4B3B2E] dark:text-[#CFC1B2] mb-1">
                 NPC / Wild Pokémon
@@ -708,10 +743,17 @@ export function InitiativeTable() {
               />
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="gba-btn px-3.5 py-1.5 text-xs font-semibold text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
+              >
+                Batal
+              </button>
               <button
                 type="submit"
-                className="gba-btn w-full sm:w-auto px-4 py-1.5 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer"
+                className="gba-btn px-4 py-1.5 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer"
               >
                 Add Combatant
               </button>

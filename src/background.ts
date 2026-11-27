@@ -8,11 +8,15 @@ import {
   subscribeCrossFrameInitiative,
 } from './utils/initiativePersistence';
 import {
+  clearSavedHudPosition,
   closeInitiativeHudPopover,
   extractPlayerInitiativeBackup,
   extractRoomInitiative,
+  HUD_CONTROL_CHANNEL,
+  HudControlMessage,
   isInitiativeHudOpen,
   openInitiativeHudPopover,
+  repositionInitiativeHudPopover,
   syncInitiativeToObr,
 } from './utils/obrBridge';
 import { formatRollNotificationMessage } from './utils/pokemon5eRules';
@@ -45,6 +49,29 @@ if (OBR.isAvailable) {
   let lastSeenInitUpdatedAt = '';
 
   OBR.onReady(() => {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const hudControlChannel = new BroadcastChannel(HUD_CONTROL_CHANNEL);
+      hudControlChannel.onmessage = (event: MessageEvent<HudControlMessage>) => {
+        const msg = event.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'MOVE_HUD') {
+          hudControlChannel.postMessage({ type: 'HUD_ACK' } satisfies HudControlMessage);
+          void repositionInitiativeHudPopover(
+            { left: msg.left, top: msg.top },
+            msg.entryCount,
+            msg.collapsed,
+            msg.placement
+          );
+        } else if (msg.type === 'RESET_HUD') {
+          hudControlChannel.postMessage({ type: 'HUD_ACK' } satisfies HudControlMessage);
+          clearSavedHudPosition();
+          void closeInitiativeHudPopover().then(() =>
+            openInitiativeHudPopover(msg.placement, msg.entryCount, msg.collapsed, null)
+          );
+        }
+      };
+    }
+
     void Promise.all([
       OBR.player.getId(),
       OBR.player.getRole(),

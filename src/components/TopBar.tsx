@@ -110,7 +110,7 @@ export function TopBar({
   const handleToggleObrSize = () => {
     const next = !isExpandedObr;
     setIsExpandedObr(next);
-    void setObrPopoverSize(next ? 980 : 540, next ? 700 : 640);
+    void setObrPopoverSize(next ? 920 : 420, next ? 640 : 600);
   };
 
   return (
@@ -198,7 +198,7 @@ export function TopBar({
           <button
             type="button"
             onClick={handleToggleObrSize}
-            title={isExpandedObr ? 'Shrink to Medium Popover (540×640)' : 'Expand Popover'}
+            title={isExpandedObr ? 'Shrink to Compact Popover (420×600)' : 'Expand Popover'}
             className="gba-btn hidden md:inline-flex items-center justify-center p-1.5 text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] border-[#8C1D1D]/40 dark:border-[#4A3F35] shrink-0 cursor-pointer"
           >
             {isExpandedObr ? (

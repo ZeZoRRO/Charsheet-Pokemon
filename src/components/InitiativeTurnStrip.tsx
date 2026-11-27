@@ -3,7 +3,10 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  GripHorizontal,
+  GripVertical,
   Lock,
+  RotateCcw,
   User,
   X,
 } from 'lucide-react';
@@ -25,6 +28,7 @@ export interface InitiativeTurnStripProps {
   playerRole?: 'GM' | 'PLAYER';
   isObrConnected?: boolean;
   floating?: boolean;
+  spotlightOnly?: boolean;
   collapsed?: boolean;
   placement?: HudPlacement;
   onToggleCollapse?: () => void;
@@ -33,6 +37,8 @@ export interface InitiativeTurnStripProps {
   onPrevTurn?: () => void;
   onNextTurn?: () => void;
   onTogglePlacement?: () => void;
+  onMoveHud?: (deltaX: number, deltaY: number) => void;
+  onResetHudPosition?: () => void;
   onCloseHud?: () => void;
 }
 
@@ -119,6 +125,64 @@ function CombatantPortrait({
   );
 }
 
+type FloatingSlotRole = 'prev' | 'active' | 'next' | 'queue';
+
+interface FloatingPortraitSlot {
+  entry: InitiativeEntry;
+  index: number;
+  role: FloatingSlotRole;
+}
+
+function buildFloatingPortraitSlots(
+  entries: InitiativeEntry[],
+  turnIndex: number,
+  browseOffset: number
+): FloatingPortraitSlot[] {
+  const n = entries.length;
+  if (n === 0) return [];
+  if (n === 1) {
+    return [{ entry: entries[0], index: 0, role: 'active' }];
+  }
+  if (n === 2) {
+    const activeIdx = Math.max(0, Math.min(turnIndex, 1));
+    const otherIdx = (activeIdx + 1) % 2;
+    const otherHasActed = Boolean(entries[otherIdx]?.hasActed);
+    const showOtherFirst = otherHasActed ? browseOffset % 2 === 0 : browseOffset % 2 !== 0;
+
+    if (showOtherFirst) {
+      return [
+        { entry: entries[otherIdx], index: otherIdx, role: otherHasActed ? 'prev' : 'next' },
+        { entry: entries[activeIdx], index: activeIdx, role: 'active' },
+      ];
+    }
+    return [
+      { entry: entries[activeIdx], index: activeIdx, role: 'active' },
+      { entry: entries[otherIdx], index: otherIdx, role: otherHasActed ? 'prev' : 'next' },
+    ];
+  }
+
+  const centerIdx = (((turnIndex + browseOffset) % n) + n) % n;
+  const prevIdx = (centerIdx - 1 + n) % n;
+  const nextIdx = (centerIdx + 1) % n;
+  const isCenteredOnActive = browseOffset === 0;
+
+  return [prevIdx, centerIdx, nextIdx].map((idx, slotPos) => {
+    let role: FloatingSlotRole = 'queue';
+    if (idx === turnIndex) {
+      role = 'active';
+    } else if (slotPos === 0 && (isCenteredOnActive || entries[idx]?.hasActed)) {
+      role = 'prev';
+    } else if (slotPos === 2 && isCenteredOnActive) {
+      role = 'next';
+    }
+    return {
+      entry: entries[idx],
+      index: idx,
+      role,
+    };
+  });
+}
+
 export function InitiativeTurnStrip({
   entries,
   turnIndex,
@@ -127,6 +191,7 @@ export function InitiativeTurnStrip({
   playerRole = 'PLAYER',
   isObrConnected = false,
   floating = false,
+  spotlightOnly = false,
   collapsed = false,
   placement = 'right-of-tabs',
   onToggleCollapse,
@@ -135,9 +200,20 @@ export function InitiativeTurnStrip({
   onPrevTurn,
   onNextTurn,
   onTogglePlacement,
+  onMoveHud,
+  onResetHudPosition,
   onCloseHud,
 }: InitiativeTurnStripProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [browseOffset, setBrowseOffset] = useState(0);
+  const [scrubDragPx, setScrubDragPx] = useState(0);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [hudDragging, setHudDragging] = useState(false);
+  const [hudDragDelta, setHudDragDelta] = useState<{ x: number; y: number } | null>(null);
+  const suppressClickUntilRef = useRef(0);
+  const hudDragCleanupRef = useRef<(() => void) | null>(null);
+  const scrubCleanupRef = useRef<(() => void) | null>(null);
+
   const activeEntry = entries[turnIndex];
   const formattedRound = String(Math.max(1, round)).padStart(2, '0');
 
@@ -151,46 +227,150 @@ export function InitiativeTurnStrip({
   const canReorderOrJump = Boolean(onSelectTurn && (playerRole === 'GM' || !isObrConnected));
 
   useEffect(() => {
-    if (!floating) return;
-    const container = scrollRef.current;
-    if (!container) return;
-    const activeEl = container.querySelector<HTMLElement>(
-      `[data-turn-card-index="${turnIndex}"]`
-    );
-    if (!activeEl) return;
-
-    const containerRect = container.getBoundingClientRect();
-    const elRect = activeEl.getBoundingClientRect();
-    const targetLeft =
-      container.scrollLeft +
-      (elRect.left - containerRect.left) -
-      (container.clientWidth - elRect.width) / 2;
-
-    container.scrollTo({
-      left: Math.max(0, targetLeft),
-      behavior: 'smooth',
-    });
-  }, [floating, turnIndex, entries.length]);
+    setBrowseOffset(0);
+    setScrubDragPx(0);
+    setIsScrubbing(false);
+  }, [turnIndex, entries.length]);
 
   useEffect(() => {
-    if (!floating) return;
-    const el = scrollRef.current;
-    if (!el) return;
-    const handleWheel = (e: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth) return;
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
-        e.preventDefault();
-        el.scrollLeft += e.deltaY;
+    return () => {
+      hudDragCleanupRef.current?.();
+      scrubCleanupRef.current?.();
+    };
+  }, []);
+
+  const handleStartHudDrag = (e: React.PointerEvent<HTMLElement>) => {
+    if (!floating || !onMoveHud) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const targetEl = e.currentTarget;
+    const pointerId = e.pointerId;
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+
+    try {
+      targetEl.setPointerCapture(pointerId);
+    } catch {
+      // Ignore if pointer capture is unsupported
+    }
+
+    setHudDragging(true);
+    setHudDragDelta({ x: 0, y: 0 });
+
+    const handleMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      setHudDragDelta({
+        x: ev.clientX - startClientX,
+        y: ev.clientY - startClientY,
+      });
+    };
+
+    const finishDrag = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+      hudDragCleanupRef.current = null;
+      setHudDragging(false);
+      setHudDragDelta(null);
+
+      try {
+        if (targetEl.hasPointerCapture(pointerId)) {
+          targetEl.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // Ignore
+      }
+
+      const dx = ev.clientX - startClientX;
+      const dy = ev.clientY - startClientY;
+      if (Math.abs(dx) >= 4 || Math.abs(dy) >= 4) {
+        onMoveHud(dx, dy);
       }
     };
-    el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => el.removeEventListener('wheel', handleWheel);
-  }, [floating, entries.length]);
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+    hudDragCleanupRef.current = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+    };
+  };
+
+  const handleStartPortraitScrub = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((!floating && !spotlightOnly) || entries.length <= 1) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const baseOffset = browseOffset;
+    let didDrag = false;
+    const stepPx = 44;
+
+    const handleMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      const dx = ev.clientX - startX;
+      if (!didDrag && Math.abs(dx) > 5) {
+        didDrag = true;
+        setIsScrubbing(true);
+      }
+      if (!didDrag) return;
+
+      const stepDelta = Math.trunc(-dx / stepPx);
+      setBrowseOffset(baseOffset + stepDelta);
+      const remainder = dx + stepDelta * stepPx;
+      setScrubDragPx(Math.max(-16, Math.min(16, remainder * 0.45)));
+    };
+
+    const handleEnd = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleEnd);
+      window.removeEventListener('pointercancel', handleEnd);
+      scrubCleanupRef.current = null;
+      setIsScrubbing(false);
+      setScrubDragPx(0);
+      if (didDrag) {
+        suppressClickUntilRef.current = Date.now() + 200;
+      }
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleEnd);
+    window.addEventListener('pointercancel', handleEnd);
+    scrubCleanupRef.current = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleEnd);
+      window.removeEventListener('pointercancel', handleEnd);
+    };
+  };
 
   if (entries.length === 0) {
     if (!floating) return null;
     return (
-      <div className="inline-flex items-center gap-1.5 max-w-full bg-[#FFFDF9]/95 dark:bg-[#1E1A17]/95 border border-[#CBB59D] dark:border-[#3E342D] rounded-lg px-2.5 py-1 shadow-md">
+      <div
+        className={`inline-flex items-center gap-1.5 max-w-full bg-[#FFFDF9]/95 dark:bg-[#1E1A17]/95 border rounded-lg px-2 py-1 shadow-md ${
+          hudDragging
+            ? 'border-[#C62828] dark:border-red-400 ring-2 ring-[#C62828]/35'
+            : 'border-[#CBB59D] dark:border-[#3E342D]'
+        }`}
+      >
+        {onMoveHud && (
+          <button
+            type="button"
+            onPointerDown={handleStartHudDrag}
+            onDoubleClick={onResetHudPosition}
+            title="Tahan & geser untuk pindah posisi HUD (klik 2× untuk reset)"
+            aria-label="Geser posisi Initiative HUD"
+            className="touch-none p-0.5 text-[#8C7664] dark:text-[#8C7B6B] hover:text-[#231B15] dark:hover:text-[#F3ECE1] cursor-grab active:cursor-grabbing shrink-0"
+          >
+            <GripVertical className="w-3.5 h-3.5" />
+          </button>
+        )}
         <span className="font-mono tabular-nums text-[10px] font-bold text-[#C62828] dark:text-red-400 uppercase shrink-0">
           R{formattedRound}
         </span>
@@ -212,12 +392,33 @@ export function InitiativeTurnStrip({
     );
   }
 
-  if (collapsed) {
+  if (collapsed && floating) {
     return (
-      <div className="inline-flex items-center gap-1 sm:gap-1.5 h-[42px] sm:h-[44px] max-w-full min-w-0 bg-[#FFFDF9]/95 dark:bg-[#1E1A17]/95 border border-[#CBB59D] dark:border-[#3E342D] rounded-lg px-1.5 py-1 sm:px-2 shadow-lg">
+      <div
+        onPointerDown={handleStartHudDrag}
+        onDoubleClick={onResetHudPosition}
+        title={
+          onMoveHud
+            ? 'Tahan & geser untuk pindah posisi HUD (klik 2× untuk reset)'
+            : undefined
+        }
+        className={`touch-none select-none inline-flex items-center gap-1 sm:gap-1.5 h-[42px] sm:h-[44px] max-w-full min-w-0 bg-[#FFFDF9]/95 dark:bg-[#1E1A17]/95 border rounded-lg px-1.5 py-1 sm:px-2 shadow-lg ${
+          onMoveHud ? 'cursor-grab active:cursor-grabbing' : ''
+        } ${
+          hudDragging
+            ? 'border-[#C62828] dark:border-red-400 ring-2 ring-[#C62828]/35'
+            : 'border-[#CBB59D] dark:border-[#3E342D]'
+        }`}
+      >
+        {onMoveHud && (
+          <span className="inline-flex items-center justify-center w-4 h-6 text-[#8C7664] dark:text-[#8C7B6B] shrink-0">
+            <GripVertical className="w-3.5 h-3.5" />
+          </span>
+        )}
         {onToggleCollapse && (
           <button
             type="button"
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={onToggleCollapse}
             title="Perluas Initiative Strip"
             aria-label="Perluas Initiative Strip"
@@ -236,6 +437,7 @@ export function InitiativeTurnStrip({
         )}
         <button
           type="button"
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={onEndTurn}
           disabled={!canEndTurn}
           title={
@@ -249,6 +451,250 @@ export function InitiativeTurnStrip({
           <span>End</span>
         </button>
       </div>
+    );
+  }
+
+  const floatingSlots = buildFloatingPortraitSlots(entries, turnIndex, browseOffset);
+
+  const renderThreePortraitWindow = (compactCard = false) => (
+    <div
+      ref={scrollRef}
+      onPointerDown={handleStartPortraitScrub}
+      title={
+        entries.length > 1
+          ? 'Klik & geser horizontal untuk melihat atau memilih giliran'
+          : undefined
+      }
+      className={`flex-1 min-w-0 overflow-hidden px-0.5 py-0.5 touch-none select-none ${
+        entries.length > 1
+          ? isScrubbing
+            ? 'cursor-grabbing'
+            : 'cursor-grab'
+          : ''
+      }`}
+    >
+      <div
+        style={{
+          transform: `translate3d(${scrubDragPx}px, 0, 0)`,
+          transition: isScrubbing ? 'none' : 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1)',
+        }}
+        className="flex items-stretch justify-center gap-1.5"
+      >
+        {floatingSlots.map(({ entry, index: idx, role }) => {
+          const isTurn = idx === turnIndex;
+          const isActed = Boolean(entry.hasActed) && !isTurn;
+          const hasStatus = isStatusConditionActive(entry.statusCondition);
+          const statusMeta = getStatusConditionMeta(entry.statusCondition);
+          const hp = parseHpRatio(entry.hpText);
+          const isFainted = Boolean(hp && hp.current <= 0);
+          const hpColor = hp
+            ? hp.pct > 50
+              ? 'bg-[#16A34A]'
+              : hp.pct > 20
+                ? 'bg-[#D97706]'
+                : 'bg-[#DC2626]'
+            : entry.isNpc
+              ? 'bg-[#8C7664]'
+              : 'bg-[#0284C7]';
+
+          const roleTag = isTurn
+            ? 'TURN'
+            : isActed || role === 'prev'
+              ? 'DONE'
+              : role === 'next'
+                ? 'NEXT'
+                : null;
+
+          return (
+            <button
+              key={`${entry.id}-${idx}`}
+              type="button"
+              data-turn-card-index={idx}
+              disabled={!canReorderOrJump}
+              onClick={() => {
+                if (Date.now() < suppressClickUntilRef.current) return;
+                if (canReorderOrJump) {
+                  onSelectTurn?.(idx);
+                }
+              }}
+              title={`${entry.characterName} (${entry.playerName}) · Init ${entry.initiative}${
+                entry.hpText ? ` · HP ${entry.hpText}` : ''
+              }${entry.ac !== undefined ? ` · AC ${entry.ac}` : ''}${
+                hasStatus ? ` · ${statusMeta.label}` : ''
+              }${isActed ? ' · DONE' : ''}`}
+              className={`group shrink-0 ${
+                compactCard ? 'w-[60px] sm:w-[66px]' : 'w-[68px] sm:w-[74px]'
+              } rounded-lg border p-1 flex flex-col items-center gap-1 transition-all text-center ${
+                canReorderOrJump ? 'cursor-pointer' : 'cursor-default'
+              } ${
+                isTurn
+                  ? 'bg-[#FEF9E7] dark:bg-amber-950/40 border-[#C62828] dark:border-red-500 ring-1 ring-[#C62828]/40 dark:ring-red-500/40 shadow-sm'
+                  : isActed || role === 'prev'
+                    ? 'bg-[#F5EFE2] dark:bg-[#191512] border-[#CBB59D] dark:border-[#362D27] opacity-80 hover:opacity-100'
+                    : 'bg-[#FFFDF9] dark:bg-[#26211D] border-[#D5C2AE] dark:border-[#453A32] hover:border-[#B45309] dark:hover:border-amber-500'
+              }`}
+            >
+              {/* Clean Square Portrait */}
+              <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-md overflow-hidden border border-[#CBB59D] dark:border-[#453A32] bg-[#F7F1E4] dark:bg-[#1E1A17] shrink-0">
+                <div className={`w-full h-full ${isActed ? 'opacity-65' : ''}`}>
+                  <CombatantPortrait entry={entry} isFainted={isFainted} compact />
+                </div>
+
+                {entry.visibility === 'hidden' && (
+                  <div className="absolute top-0.5 left-0.5 rounded bg-[#F5F0FA]/95 dark:bg-[#241B30]/95 border border-[#7E22CE] dark:border-purple-500 p-[1px]">
+                    <Lock className="w-2 h-2 text-[#6B21A8] dark:text-purple-300" />
+                  </div>
+                )}
+
+                {hasStatus && (
+                  <div
+                    className={`absolute top-0.5 right-0.5 rounded px-1 py-[1px] font-mono text-[7px] font-bold leading-none border border-[#231B15]/30 ${statusMeta.solidBg} ${statusMeta.solidText}`}
+                  >
+                    {statusMeta.shortCode}
+                  </div>
+                )}
+
+                {roleTag && (
+                  <div
+                    className={`absolute inset-x-0 bottom-1 py-[1px] text-center ${
+                      roleTag === 'TURN'
+                        ? 'bg-[#C62828]/90'
+                        : roleTag === 'DONE'
+                          ? 'bg-[#231B15]/80'
+                          : 'bg-[#92400E]/85'
+                    }`}
+                  >
+                    <span className="font-mono text-[7px] font-bold tracking-wider text-[#FFFDF9] block leading-none">
+                      {roleTag}
+                    </span>
+                  </div>
+                )}
+
+                {/* Bottom HP Track */}
+                <div className="absolute inset-x-0 bottom-0 h-1 bg-[#E7DAC9] dark:bg-[#3A312A]">
+                  <div
+                    className={`h-full ${hpColor} transition-all duration-150`}
+                    style={{ width: `${hp ? hp.pct : 100}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Clean Non-Clipped Init + Name */}
+              <div className="w-full min-w-0 flex flex-col items-center leading-tight">
+                <span
+                  className={`font-mono tabular-nums text-[9px] font-bold leading-none ${
+                    isTurn ? 'text-[#C62828] dark:text-red-400' : 'text-[#6D5848] dark:text-[#A89786]'
+                  }`}
+                >
+                  #{entry.initiative}
+                </span>
+                <span className="mt-0.5 w-full truncate text-[10px] font-semibold text-[#231B15] dark:text-[#F3ECE1]">
+                  {entry.characterName}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  // Inline 3-Portrait Spotlight for Initiative Tab (persists even when HUD is off)
+  if (!floating && spotlightOnly) {
+    return (
+      <section className="gba-panel p-2.5 space-y-2 select-none">
+        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#E6DAC8] dark:border-[#3E342D]">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="font-mono tabular-nums text-[10px] font-bold bg-[#F7F1E4] dark:bg-[#26211D] text-[#92400E] dark:text-amber-300 px-1.5 py-0.5 rounded border border-[#CBB59D] dark:border-[#453A32] shrink-0">
+              R{formattedRound}
+            </span>
+            <span className="font-display text-xs font-bold text-[#231B15] dark:text-[#F3ECE1] truncate">
+              Sorotan 3 Giliran
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {entries.length > 1 && (
+              <span className="font-mono text-[9px] text-[#6D5848] dark:text-[#A89786] hidden min-[340px]:inline">
+                Geser ↔
+              </span>
+            )}
+            {browseOffset !== 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBrowseOffset(0);
+                  setScrubDragPx(0);
+                }}
+                title="Kembali ke giliran aktif"
+                aria-label="Kembali ke giliran aktif"
+                className="gba-btn inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono bg-[#FFFDF9] dark:bg-[#26211D] text-[#B45309] dark:text-amber-300 cursor-pointer"
+              >
+                <RotateCcw className="w-2.5 h-2.5" />
+                <span>Fokus</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-stretch gap-2 min-w-0">
+          {renderThreePortraitWindow(true)}
+
+          <div className="shrink-0 w-[92px] flex flex-col justify-between gap-1 pl-2 border-l border-[#D5C2AE] dark:border-[#3E342D]">
+            <div className="bg-[#F7F1E4] dark:bg-[#26211D] border border-[#D5C2AE] dark:border-[#453A32] rounded px-1.5 py-1">
+              <div className="font-mono tabular-nums text-[9px] font-bold uppercase text-[#92400E] dark:text-amber-300 leading-tight truncate">
+                {isOwnerOfActive ? 'Giliranmu' : `T${turnIndex + 1}/${entries.length}`}
+              </div>
+              <div className="text-[11px] font-bold text-[#231B15] dark:text-[#F3ECE1] truncate leading-tight mt-0.5">
+                {activeEntry?.characterName}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1">
+              {onPrevTurn && (
+                <button
+                  type="button"
+                  onClick={onPrevTurn}
+                  title="Giliran Sebelumnya"
+                  aria-label="Giliran Sebelumnya"
+                  className="gba-btn w-6 h-7 inline-flex items-center justify-center bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer shrink-0"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onEndTurn}
+                disabled={!canEndTurn}
+                title={
+                  canEndTurn
+                    ? 'Selesaikan giliran & lanjut'
+                    : `Menunggu ${activeEntry?.playerName || 'player lain'}`
+                }
+                className={`gba-btn flex-1 h-7 inline-flex items-center justify-center gap-1 px-1.5 font-display text-[10px] font-bold whitespace-nowrap ${
+                  canEndTurn
+                    ? 'bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] text-white cursor-pointer'
+                    : 'bg-[#E6DAC8] dark:bg-[#2B241F] text-[#6D5848] dark:text-[#A89786] opacity-75 cursor-not-allowed'
+                }`}
+              >
+                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                <span>{canEndTurn ? 'End' : 'Wait'}</span>
+              </button>
+              {onNextTurn && (
+                <button
+                  type="button"
+                  onClick={onNextTurn}
+                  title="Giliran Berikutnya"
+                  aria-label="Giliran Berikutnya"
+                  className="gba-btn w-6 h-7 inline-flex items-center justify-center bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer shrink-0"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
     );
   }
 
@@ -401,41 +847,72 @@ export function InitiativeTurnStrip({
     );
   }
 
-  // Floating HUD strip (Owlbear canvas overlay) with clean square portraits
+  // Floating HUD strip (Owlbear canvas overlay): full-width top drag bar + strictly max 3 portraits + horizontal drag
   return (
-    <div className="inline-flex items-stretch gap-1.5 w-full max-w-full select-none bg-[#FFFDF9]/95 dark:bg-[#1E1A17]/95 border border-[#CBB59D] dark:border-[#3E342D] rounded-lg p-1.5 shadow-lg">
-      {/* Left Control Rail */}
-      <div className="flex flex-col justify-between gap-1 shrink-0 py-0.5">
-        <div className="flex flex-col gap-1">
-          {onToggleCollapse ? (
+    <div
+      className={`flex flex-col gap-1 w-full max-w-full select-none bg-[#FFFDF9]/95 dark:bg-[#1E1A17]/95 border rounded-lg p-1.5 shadow-lg transition-shadow ${
+        hudDragging
+          ? 'border-[#C62828] dark:border-red-400 ring-2 ring-[#C62828]/40'
+          : 'border-[#CBB59D] dark:border-[#3E342D]'
+      }`}
+    >
+      {/* Full-Width Top Drag Handle Bar */}
+      <div
+        onPointerDown={handleStartHudDrag}
+        onDoubleClick={onResetHudPosition}
+        title={
+          onMoveHud
+            ? 'Klik tahan & geser untuk pindah posisi HUD (klik 2× untuk reset)'
+            : undefined
+        }
+        className={`h-[20px] px-1.5 rounded bg-[#F7F1E4] dark:bg-[#26211D] border border-[#D5C2AE] dark:border-[#453A32] flex items-center justify-between gap-1.5 touch-none ${
+          onMoveHud ? 'cursor-grab active:cursor-grabbing' : ''
+        }`}
+      >
+        <div className="flex items-center gap-1 min-w-0">
+          <GripHorizontal
+            className={`w-3.5 h-3.5 shrink-0 ${
+              hudDragging
+                ? 'text-[#C62828] dark:text-red-400'
+                : 'text-[#6D5848] dark:text-[#A89786]'
+            }`}
+          />
+          <span
+            className={`font-mono text-[9px] font-bold truncate ${
+              hudDragging
+                ? 'text-[#C62828] dark:text-red-400'
+                : 'text-[#6D5848] dark:text-[#A89786]'
+            }`}
+          >
+            {hudDragDelta
+              ? `Geser (${hudDragDelta.x >= 0 ? '+' : ''}${Math.round(hudDragDelta.x)}, ${hudDragDelta.y >= 0 ? '+' : ''}${Math.round(hudDragDelta.y)})`
+              : 'Geser HUD'}
+          </span>
+        </div>
+
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="flex items-center gap-1 shrink-0"
+        >
+          <span
+            title={`Round ${round}`}
+            className="px-1 py-[1px] rounded bg-[#FFFDF9] dark:bg-[#1E1A17] border border-[#CBB59D] dark:border-[#453A32] font-mono tabular-nums text-[9px] font-bold text-[#92400E] dark:text-amber-300 leading-none"
+          >
+            R{formattedRound}
+          </span>
+
+          {onToggleCollapse && (
             <button
               type="button"
               onClick={onToggleCollapse}
               title="Ciutkan Initiative Strip"
               aria-label="Ciutkan Initiative Strip"
-              className="gba-btn w-6 h-7 bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] flex items-center justify-center text-white cursor-pointer"
+              className="w-4 h-4 rounded bg-[#C62828] hover:bg-[#B71C1C] text-white flex items-center justify-center cursor-pointer"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft className="w-3 h-3" />
             </button>
-          ) : (
-            <div className="w-6 h-7 rounded bg-[#F7F1E4] dark:bg-[#26211D] border border-[#CBB59D] dark:border-[#453A32] flex items-center justify-center">
-              <span className="font-mono text-[8px] font-bold text-[#92400E] dark:text-amber-300">
-                INIT
-              </span>
-            </div>
           )}
 
-          <div
-            title={`Round ${round}`}
-            className="w-6 py-0.5 rounded bg-[#F7F1E4] dark:bg-[#26211D] border border-[#D5C2AE] dark:border-[#453A32] flex items-center justify-center"
-          >
-            <span className="font-mono tabular-nums text-[9px] font-bold text-[#92400E] dark:text-amber-300">
-              R{formattedRound}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-0.5">
           {onTogglePlacement && (
             <button
               type="button"
@@ -446,18 +923,19 @@ export function InitiativeTurnStrip({
                   : 'Pindah HUD ke kanan tab'
               }
               aria-label="Ganti posisi Initiative HUD"
-              className="hidden sm:flex w-5 h-5 rounded bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] border border-[#CBB59D] dark:border-[#453A32] items-center justify-center text-[#4B3B2E] dark:text-[#CFC1B2] hover:text-[#231B15] dark:hover:text-[#F3ECE1] cursor-pointer"
+              className="hidden sm:flex w-4 h-4 rounded bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] border border-[#CBB59D] dark:border-[#453A32] items-center justify-center text-[#4B3B2E] dark:text-[#CFC1B2] cursor-pointer"
             >
               <ArrowLeftRight className="w-2.5 h-2.5" />
             </button>
           )}
+
           {onCloseHud && (
             <button
               type="button"
               onClick={onCloseHud}
               title="Sembunyikan HUD"
               aria-label="Sembunyikan HUD"
-              className="w-5 h-5 rounded bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-rose-100 dark:hover:bg-rose-950/60 border border-[#CBB59D] dark:border-[#453A32] flex items-center justify-center text-[#4B3B2E] dark:text-[#CFC1B2] hover:text-[#B91C1C] dark:hover:text-red-400 cursor-pointer"
+              className="w-4 h-4 rounded bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-rose-100 dark:hover:bg-rose-950/60 border border-[#CBB59D] dark:border-[#453A32] flex items-center justify-center text-[#4B3B2E] dark:text-[#CFC1B2] hover:text-[#B91C1C] dark:hover:text-red-400 cursor-pointer"
             >
               <X className="w-2.5 h-2.5" />
             </button>
@@ -465,134 +943,56 @@ export function InitiativeTurnStrip({
         </div>
       </div>
 
-      {/* Scrollable Square Portrait Cards */}
-      <div
-        ref={scrollRef}
-        className="flex-1 min-w-0 flex items-stretch gap-1.5 overflow-x-auto no-scrollbar px-0.5 py-0.5"
-      >
-        {entries.map((entry, idx) => {
-          const isTurn = idx === turnIndex;
-          const isActed = Boolean(entry.hasActed) && !isTurn;
-          const hasStatus = isStatusConditionActive(entry.statusCondition);
-          const statusMeta = getStatusConditionMeta(entry.statusCondition);
-          const hp = parseHpRatio(entry.hpText);
-          const isFainted = Boolean(hp && hp.current <= 0);
-          const hpColor = hp
-            ? hp.pct > 50
-              ? 'bg-[#16A34A]'
-              : hp.pct > 20
-                ? 'bg-[#D97706]'
-                : 'bg-[#DC2626]'
-            : entry.isNpc
-              ? 'bg-[#8C7664]'
-              : 'bg-[#0284C7]';
+      {/* Bottom Row: 3 Draggable Portraits + End Turn Block */}
+      <div className="flex items-stretch gap-1.5 min-w-0">
+        {renderThreePortraitWindow(true)}
 
-          return (
-            <button
-              key={entry.id}
-              type="button"
-              data-turn-card-index={idx}
-              disabled={!canReorderOrJump}
-              onClick={() => canReorderOrJump && onSelectTurn?.(idx)}
-              title={`${entry.characterName} (${entry.playerName}) · Init ${entry.initiative}${
-                entry.hpText ? ` · HP ${entry.hpText}` : ''
-              }${entry.ac !== undefined ? ` · AC ${entry.ac}` : ''}${
-                hasStatus ? ` · ${statusMeta.label}` : ''
-              }${isActed ? ' · DONE' : ''}`}
-              className={`group shrink-0 w-[62px] sm:w-[70px] rounded-lg border p-1 flex flex-col items-center gap-1 transition-all text-center ${
-                canReorderOrJump ? 'cursor-pointer' : 'cursor-default'
-              } ${
-                isTurn
-                  ? 'bg-[#FEF9E7] dark:bg-amber-950/40 border-[#C62828] dark:border-red-500 ring-1 ring-[#C62828]/40 dark:ring-red-500/40 shadow-sm'
-                  : isActed
-                    ? 'bg-[#F5EFE2] dark:bg-[#191512] border-[#CBB59D] dark:border-[#362D27] opacity-75 hover:opacity-100'
-                    : 'bg-[#FFFDF9] dark:bg-[#26211D] border-[#D5C2AE] dark:border-[#453A32] hover:border-[#B45309] dark:hover:border-amber-500'
-              }`}
-            >
-              {/* Clean Square Portrait */}
-              <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-md overflow-hidden border border-[#CBB59D] dark:border-[#453A32] bg-[#F7F1E4] dark:bg-[#1E1A17] shrink-0">
-                <div className={`w-full h-full ${isActed ? 'opacity-65' : ''}`}>
-                  <CombatantPortrait entry={entry} isFainted={isFainted} compact />
-                </div>
-
-                {entry.visibility === 'hidden' && (
-                  <div className="absolute top-0.5 left-0.5 rounded bg-[#F5F0FA]/95 dark:bg-[#241B30]/95 border border-[#7E22CE] dark:border-purple-500 p-[1px]">
-                    <Lock className="w-2 h-2 text-[#6B21A8] dark:text-purple-300" />
-                  </div>
-                )}
-
-                {hasStatus && (
-                  <div
-                    className={`absolute top-0.5 right-0.5 rounded px-1 py-[1px] font-mono text-[7px] font-bold leading-none border border-[#231B15]/30 ${statusMeta.solidBg} ${statusMeta.solidText}`}
-                  >
-                    {statusMeta.shortCode}
-                  </div>
-                )}
-
-                {isActed && (
-                  <div className="absolute inset-x-0 bottom-1 bg-[#231B15]/80 py-[1px] text-center">
-                    <span className="font-mono text-[7px] font-bold tracking-wider text-[#FFFDF9] block leading-none">
-                      DONE
-                    </span>
-                  </div>
-                )}
-
-                {/* Bottom HP Track */}
-                <div className="absolute inset-x-0 bottom-0 h-1 bg-[#E7DAC9] dark:bg-[#3A312A]">
-                  <div
-                    className={`h-full ${hpColor} transition-all duration-150`}
-                    style={{ width: `${hp ? hp.pct : 100}%` }}
-                  />
-                </div>
+        <div className="shrink-0 flex flex-col justify-between items-stretch gap-1 pl-1.5 border-l border-[#D5C2AE] dark:border-[#3E342D] py-0.5 w-[86px] sm:w-[98px]">
+          <div className="bg-[#F7F1E4] dark:bg-[#26211D] border border-[#D5C2AE] dark:border-[#453A32] rounded px-1.5 py-1 flex items-start justify-between gap-1">
+            <div className="min-w-0 flex-1">
+              <div className="font-mono tabular-nums text-[8px] sm:text-[9px] font-bold uppercase text-[#92400E] dark:text-amber-300 leading-tight truncate">
+                {isOwnerOfActive ? 'Giliranmu' : `T${turnIndex + 1}/${entries.length}`}
               </div>
-
-              {/* Clean Non-Clipped Init + Name */}
-              <div className="w-full min-w-0 flex flex-col items-center leading-tight">
-                <span
-                  className={`font-mono tabular-nums text-[9px] font-bold leading-none ${
-                    isTurn ? 'text-[#C62828] dark:text-red-400' : 'text-[#6D5848] dark:text-[#A89786]'
-                  }`}
-                >
-                  #{entry.initiative}
-                </span>
-                <span className="mt-0.5 w-full truncate text-[10px] font-semibold text-[#231B15] dark:text-[#F3ECE1]">
-                  {entry.characterName}
-                </span>
+              <div className="text-[10px] sm:text-[11px] font-bold text-[#231B15] dark:text-[#F3ECE1] truncate leading-tight mt-0.5">
+                {activeEntry?.characterName}
               </div>
-            </button>
-          );
-        })}
-      </div>
+            </div>
 
-      {/* Right Action Block */}
-      <div className="shrink-0 flex flex-col justify-between items-stretch gap-1 pl-1.5 border-l border-[#D5C2AE] dark:border-[#3E342D] py-0.5 w-[88px] sm:w-[104px]">
-        <div className="bg-[#F7F1E4] dark:bg-[#26211D] border border-[#D5C2AE] dark:border-[#453A32] rounded px-1.5 py-1">
-          <div className="font-mono tabular-nums text-[8px] sm:text-[9px] font-bold uppercase text-[#92400E] dark:text-amber-300 leading-tight truncate">
-            {isOwnerOfActive ? 'Giliranmu' : `T${turnIndex + 1}/${entries.length}`}
+            {browseOffset !== 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBrowseOffset(0);
+                  setScrubDragPx(0);
+                }}
+                title="Kembali fokus ke giliran aktif"
+                aria-label="Kembali fokus ke giliran aktif"
+                className="p-0.5 rounded bg-[#FFFDF9] dark:bg-[#1E1A17] border border-[#CBB59D] dark:border-[#453A32] text-[#B45309] dark:text-amber-300 hover:text-[#231B15] dark:hover:text-[#F3ECE1] cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-2.5 h-2.5" />
+              </button>
+            )}
           </div>
-          <div className="text-[10px] sm:text-[11px] font-bold text-[#231B15] dark:text-[#F3ECE1] truncate leading-tight mt-0.5">
-            {activeEntry?.characterName}
-          </div>
+
+          <button
+            type="button"
+            onClick={onEndTurn}
+            disabled={!canEndTurn}
+            title={
+              canEndTurn
+                ? 'Tandai selesai & lanjut ke giliran berikutnya'
+                : `Menunggu ${activeEntry?.playerName || 'player lain'} menyelesaikan giliran`
+            }
+            className={`gba-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 font-display text-[10px] sm:text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors ${
+              canEndTurn
+                ? 'bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] text-white cursor-pointer'
+                : 'bg-[#E6DAC8] dark:bg-[#2B241F] text-[#6D5848] dark:text-[#A89786] opacity-75 cursor-not-allowed'
+            }`}
+          >
+            <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+            <span>{canEndTurn ? 'End Turn' : 'Wait'}</span>
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={onEndTurn}
-          disabled={!canEndTurn}
-          title={
-            canEndTurn
-              ? 'Tandai selesai & lanjut ke giliran berikutnya'
-              : `Menunggu ${activeEntry?.playerName || 'player lain'} menyelesaikan giliran`
-          }
-          className={`gba-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 font-display text-[10px] sm:text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors ${
-            canEndTurn
-              ? 'bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] text-white cursor-pointer'
-              : 'bg-[#E6DAC8] dark:bg-[#2B241F] text-[#6D5848] dark:text-[#A89786] opacity-75 cursor-not-allowed'
-          }`}
-        >
-          <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-          <span>{canEndTurn ? 'End Turn' : 'Wait'}</span>
-        </button>
       </div>
     </div>
   );
