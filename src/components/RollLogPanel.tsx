@@ -20,6 +20,7 @@ import { parseDiceExpression } from '../utils/diceEngine';
 import { TYPE_STYLES, getRollCategoryLabel } from '../utils/pokemon5eRules';
 import { CustomModifierControl } from './CustomModifierControl';
 import { PokeballIcon } from './PokemonAccessories';
+import { RollModeToggle } from './RollModeToggle';
 
 interface RollLogPanelProps {
   onCloseMobile?: () => void;
@@ -35,13 +36,6 @@ const QUICK_DICE = [
   { label: 'd12', expr: '1d12' },
   { label: 'd20', expr: '1d20' },
   { label: 'd%', expr: '1d100' },
-] as const;
-
-const WITCHDICE_PRESETS = [
-  { label: '4d6kh3', title: 'Roll 4d6 keep highest 3' },
-  { label: '2d6!', title: 'Exploding 2d6' },
-  { label: '2d8r1', title: 'Reroll 1s' },
-  { label: '1d20 adv', title: 'd20 with Advantage' },
 ] as const;
 
 const CATEGORY_FILTER_OPTIONS: Array<{ id: 'all' | RollCategory; label: string }> = [
@@ -96,20 +90,20 @@ function DieChipsRow({ roll }: { roll: RollEntry }) {
             }
             className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border font-mono text-[11px] leading-none ${
               !chip.kept
-                ? 'bg-[#F5EFE2] border-[#D5C2AE] text-[#8C7664] line-through opacity-65'
+                ? 'bg-[#F5EFE2] dark:bg-[#1A1613] border-[#D5C2AE] dark:border-[#3E342D] text-[#8C7664] dark:text-[#8C7B6B] line-through opacity-65'
                 : chip.exploded
-                  ? 'bg-[#FEF3C7] border-[#D97706] text-[#92400E] font-bold'
+                  ? 'bg-[#FEF3C7] dark:bg-amber-950/60 border-[#D97706] dark:border-amber-700/60 text-[#92400E] dark:text-amber-300 font-bold'
                   : isMax
-                    ? 'bg-emerald-50 border-emerald-400 text-[#15803D] font-bold'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-700/60 text-[#15803D] dark:text-emerald-300 font-bold'
                     : isMin
-                      ? 'bg-rose-50 border-rose-400 text-[#C62828] font-bold'
-                      : 'bg-[#F7F1E4] border-[#CBB59D] text-[#231B15] font-bold'
+                      ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700/60 text-[#C62828] dark:text-red-300 font-bold'
+                      : 'bg-[#F7F1E4] dark:bg-[#26211D] border-[#CBB59D] dark:border-[#3E342D] text-[#231B15] dark:text-[#F3ECE1] font-bold'
             }`}
           >
-            <span className="text-[9px] text-[#6D5848] font-normal">d{chip.sides}:</span>
+            <span className="text-[9px] text-[#6D5848] dark:text-[#A89786] font-normal">d{chip.sides}:</span>
             <span>{chip.value}</span>
-            {chip.exploded && <span className="text-[#B45309]">!</span>}
-            {chip.rerolled && <span className="text-[#0284C7]">↻</span>}
+            {chip.exploded && <span className="text-[#B45309] dark:text-amber-400">!</span>}
+            {chip.rerolled && <span className="text-[#0284C7] dark:text-sky-400">↻</span>}
           </span>
         );
       })}
@@ -248,9 +242,9 @@ export function RollLogPanel({
     return (
       <div
         key={roll.id}
-        className={`p-3 rounded-lg border flex flex-col justify-between ${
+        className={`p-2.5 rounded-lg border flex flex-col justify-between ${
           roll.visibility === 'hidden'
-            ? 'bg-[#F5F0FA] border-[#7E22CE]/60'
+            ? 'bg-[#F5F0FA] dark:bg-[#241B30] border-[#7E22CE]/60 dark:border-purple-500/50'
             : 'gba-panel'
         }`}
       >
@@ -260,17 +254,17 @@ export function RollLogPanel({
               <div className="flex items-center gap-1.5 flex-wrap">
                 {roll.visibility === 'hidden' && (
                   <Lock
-                    className="w-3 h-3 text-[#6B21A8] shrink-0"
+                    className="w-3 h-3 text-[#6B21A8] dark:text-purple-400 shrink-0"
                     aria-label="Hidden GM Roll"
                   />
                 )}
-                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#F7F1E4] border border-[#D5C2AE] text-[#0369A1] truncate max-w-[140px]">
+                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#F7F1E4] dark:bg-[#26211D] border border-[#D5C2AE] dark:border-[#3E342D] text-[#0369A1] dark:text-sky-400 truncate max-w-[140px]">
                   {roll.rollerName || 'Player'}
                 </span>
-                <span className="font-display text-[11px] font-bold text-[#231B15] truncate">
+                <span className="font-display text-[11px] font-bold text-[#231B15] dark:text-[#F3ECE1] truncate">
                   {roll.characterName}
                 </span>
-                <span className="font-mono text-[10px] text-[#6D5848] shrink-0">
+                <span className="font-mono text-[10px] text-[#6D5848] dark:text-[#A89786] shrink-0">
                   · {timeStr}
                 </span>
               </div>
@@ -279,22 +273,22 @@ export function RollLogPanel({
               <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                 {typeStyle && (
                   <span
-                    className="w-2.5 h-2.5 rounded-sm border border-[#231B15]/30 shrink-0"
+                    className="w-2.5 h-2.5 rounded-sm border border-[#231B15]/30 dark:border-white/25 shrink-0"
                     style={{ backgroundColor: typeStyle.hex }}
                   />
                 )}
-                <span className="font-mono text-[10px] font-bold text-[#92400E] uppercase">
+                <span className="font-mono text-[10px] font-bold text-[#92400E] dark:text-amber-300 uppercase">
                   [{categoryLabel}]
                 </span>
-                <span className="text-xs font-semibold text-[#231B15] break-words">
+                <span className="text-xs font-semibold text-[#231B15] dark:text-[#F3ECE1] break-words">
                   {roll.label}
                 </span>
                 {roll.rollMode !== 'normal' && (
                   <span
                     className={`font-mono text-[10px] font-bold uppercase ${
                       roll.rollMode === 'advantage'
-                        ? 'text-[#15803D]'
-                        : 'text-[#B45309]'
+                        ? 'text-[#15803D] dark:text-emerald-400'
+                        : 'text-[#B45309] dark:text-amber-400'
                     }`}
                   >
                     ({roll.rollMode === 'advantage' ? 'ADV' : 'DIS'})
@@ -309,7 +303,7 @@ export function RollLogPanel({
                   ? 'text-white bg-[#15803D] border-[#14532D]'
                   : roll.isFumble
                     ? 'text-white bg-[#C62828] border-[#991B1B]'
-                    : 'text-[#231B15] bg-[#F7F1E4] border-[#CBB59D]'
+                    : 'text-[#231B15] dark:text-[#F3ECE1] bg-[#F7F1E4] dark:bg-[#26211D] border-[#CBB59D] dark:border-[#3E342D]'
               }`}
             >
               {roll.total}
@@ -320,14 +314,14 @@ export function RollLogPanel({
           <DieChipsRow roll={roll} />
         </div>
 
-        <div className="mt-2.5 pt-2 border-t border-[#E6DAC8] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#4B3B2E]">
+        <div className="mt-2.5 pt-2 border-t border-[#E6DAC8] dark:border-[#3E342D] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#4B3B2E] dark:text-[#CFC1B2]">
           <span className="break-words leading-snug min-w-0 flex-1">
             {roll.breakdown}
           </span>
           <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-            {roll.isCrit && <span className="text-[#15803D] font-bold">CRIT</span>}
-            {roll.isFumble && <span className="text-[#C62828] font-bold">NAT1</span>}
-            <span className="text-[10px] text-[#6D5848]">
+            {roll.isCrit && <span className="text-[#15803D] dark:text-emerald-400 font-bold">CRIT</span>}
+            {roll.isFumble && <span className="text-[#C62828] dark:text-red-400 font-bold">NAT1</span>}
+            <span className="text-[10px] text-[#6D5848] dark:text-[#A89786]">
               {roll.visibility === 'hidden' ? 'GM' : 'ALL'}
             </span>
             <button
@@ -335,7 +329,7 @@ export function RollLogPanel({
               onClick={() => handleRerollEntry(roll)}
               title="Re-roll formula ini"
               aria-label={`Re-roll ${roll.label}`}
-              className="gba-btn min-h-[36px] min-w-[36px] sm:min-h-[26px] sm:min-w-[26px] inline-flex items-center justify-center bg-[#F7F1E4] hover:bg-[#EFE5D6] text-[#6D5848] hover:text-[#231B15] cursor-pointer"
+              className="gba-btn min-h-[36px] min-w-[36px] sm:min-h-[26px] sm:min-w-[26px] inline-flex items-center justify-center bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
             </button>
@@ -350,28 +344,29 @@ export function RollLogPanel({
   /* ------------------------------------------------------------------ */
   if (isFullWidth) {
     return (
-      <main className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6 pb-20 lg:pb-6 space-y-4 gba-canvas-bg">
-        {/* Top WitchDice Roller & Controls Panel */}
-        <section className="gba-panel p-3.5 sm:p-4 space-y-3">
+      <main className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-5 pb-20 lg:pb-6 space-y-3 gba-canvas-bg">
+        {/* Top Compact Dice Tray & Controls */}
+        <section className="gba-panel p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <h1 className="font-display text-base sm:text-lg font-bold text-[#231B15]">
-                History Roll Room ({rollLog.length})
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="font-display text-base font-bold text-[#231B15] dark:text-[#F3ECE1]">
+                History ({rollLog.length})
               </h1>
-              <span className="font-mono tabular-nums text-[11px] px-2 py-0.5 rounded bg-[#FEF3C7] border border-[#D97706]/50 text-[#92400E] font-semibold">
+              <span className="font-mono tabular-nums text-[11px] text-[#6D5848] dark:text-[#A89786]">
+                ·{' '}
                 {obrState.isAvailable
-                  ? `Room · ${obrState.partyCount} Player`
-                  : 'Local Preview'}
+                  ? `Room ${obrState.partyCount}P`
+                  : 'Local'}
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setShowControlsInFull((v) => !v)}
-                className="gba-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#231B15] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer"
+                className="gba-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
               >
-                <Dices className="w-3.5 h-3.5 text-[#C62828]" />
+                <Dices className="w-3.5 h-3.5 text-[#C62828] dark:text-red-400" />
                 <span>Dice Tray</span>
                 {showControlsInFull ? (
                   <ChevronUp className="w-3.5 h-3.5" />
@@ -384,7 +379,7 @@ export function RollLogPanel({
                 <button
                   type="button"
                   onClick={clearRollLog}
-                  className="gba-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#6D5848] hover:text-[#B91C1C] bg-[#FFFDF9] hover:bg-rose-50 hover:border-rose-300 cursor-pointer"
+                  className="gba-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#6D5848] dark:text-[#A89786] hover:text-[#B91C1C] dark:hover:text-red-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:border-rose-300 dark:hover:border-rose-700/60 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Clear</span>
@@ -394,90 +389,79 @@ export function RollLogPanel({
           </div>
 
           {showControlsInFull && (
-            <div className="pt-2.5 border-t border-[#E6DAC8] space-y-3">
-              {/* Row 1: Roll Mode + Custom Mod + Visibility + Engine */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="gba-well grid grid-cols-3 gap-1 p-1 flex-1 min-w-[175px]">
-                  {(
-                    [
-                      { id: 'disadvantage', label: 'Disadv' },
-                      { id: 'normal', label: 'Normal' },
-                      { id: 'advantage', label: 'Adv' },
-                    ] as const
-                  ).map((opt) => (
+            <div className="pt-2 border-t border-[#E6DAC8] dark:border-[#3E342D] space-y-2">
+              {/* Row 1: Single-row Dis/N/Adv + Mod +/- + Visibility + Engine */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
+                  <RollModeToggle value={rollMode} onChange={setRollMode} size="sm" />
+                  <CustomModifierControl
+                    value={customRollModifier}
+                    onChange={setCustomRollModifier}
+                    compact
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[#CBB59D] dark:border-[#3E342D] bg-[#FFFDF9] dark:bg-[#26211D] shrink-0">
                     <button
-                      key={opt.id}
                       type="button"
-                      onClick={() => setRollMode(opt.id)}
-                      className={`py-1 rounded text-xs font-semibold cursor-pointer ${
-                        rollMode === opt.id
-                          ? opt.id === 'advantage'
-                            ? 'bg-[#15803D] text-white'
-                            : opt.id === 'disadvantage'
-                              ? 'bg-[#B45309] text-white'
-                              : 'bg-[#231B15] text-white'
-                          : 'text-[#6D5848] hover:text-[#231B15]'
+                      onClick={() => setRollVisibility('visible')}
+                      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                        rollVisibility === 'visible'
+                          ? 'bg-[#15803D] text-white'
+                          : 'text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
                       }`}
                     >
-                      {opt.label}
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>All</span>
                     </button>
-                  ))}
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => setRollVisibility('hidden')}
+                      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                        rollVisibility === 'hidden'
+                          ? 'bg-[#6B21A8] text-white'
+                          : 'text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
+                      }`}
+                    >
+                      <EyeOff className="w-3.5 h-3.5" />
+                      <span>GM</span>
+                    </button>
+                  </div>
 
-                <CustomModifierControl
-                  value={customRollModifier}
-                  onChange={setCustomRollModifier}
-                />
-
-                <div className="gba-well grid grid-cols-2 gap-1 p-1 flex-1 min-w-[175px]">
-                  <button
-                    type="button"
-                    onClick={() => setRollVisibility('visible')}
-                    className={`inline-flex items-center justify-center gap-1.5 py-1 rounded text-xs font-semibold cursor-pointer ${
-                      rollVisibility === 'visible'
-                        ? 'bg-[#15803D] text-white'
-                        : 'text-[#6D5848] hover:text-[#231B15]'
-                    }`}
+                  <select
+                    value={diceIntegrationMode}
+                    onChange={(e) =>
+                      setDiceIntegrationMode(e.target.value as 'internal' | 'obr-dice-plus')
+                    }
+                    aria-label="Dice Integration Mode"
+                    className="gba-well h-8 px-2 text-[#231B15] dark:text-[#F3ECE1] text-xs w-auto"
                   >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Player &amp; GM</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRollVisibility('hidden')}
-                    className={`inline-flex items-center justify-center gap-1.5 py-1 rounded text-xs font-semibold cursor-pointer ${
-                      rollVisibility === 'hidden'
-                        ? 'bg-[#6B21A8] text-white'
-                        : 'text-[#6D5848] hover:text-[#231B15]'
-                    }`}
-                  >
-                    <EyeOff className="w-3.5 h-3.5" />
-                    <span>Hidden (GM)</span>
-                  </button>
+                    <option
+                      value="internal"
+                      className="bg-[#FFFDF9] dark:bg-[#1E1A17] text-[#231B15] dark:text-[#F3ECE1]"
+                    >
+                      WitchDice + OBR
+                    </option>
+                    <option
+                      value="obr-dice-plus"
+                      className="bg-[#FFFDF9] dark:bg-[#1E1A17] text-[#231B15] dark:text-[#F3ECE1]"
+                    >
+                      WitchDice + Dice+
+                    </option>
+                  </select>
                 </div>
-
-                <select
-                  value={diceIntegrationMode}
-                  onChange={(e) =>
-                    setDiceIntegrationMode(e.target.value as 'internal' | 'obr-dice-plus')
-                  }
-                  aria-label="Dice Integration Mode"
-                  className="gba-well px-2.5 py-1.5 text-[#231B15] text-xs flex-1 min-w-[180px]"
-                >
-                  <option value="internal">WitchDice Engine + OBR Sync</option>
-                  <option value="obr-dice-plus">WitchDice + Dice+ Broadcast</option>
-                </select>
               </div>
 
-              {/* Row 2: Quick Die Tray (WitchDice style) + Formula Presets */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
+              {/* Row 2: Quick Die Tray + Custom Formula */}
+              <div className="flex flex-col lg:flex-row lg:items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1 shrink-0">
                   {QUICK_DICE.map((die) => (
                     <button
                       key={die.label}
                       type="button"
                       onClick={() => handleQuickDieRoll(die.expr, die.label)}
-                      className="gba-btn px-2.5 py-1 font-mono text-xs font-bold text-[#92400E] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer"
+                      className="gba-btn h-8 px-2.5 font-mono text-xs font-bold text-[#92400E] dark:text-amber-300 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
                       title={`Roll ${die.expr}`}
                     >
                       {die.label}
@@ -485,38 +469,18 @@ export function RollLogPanel({
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1">
-                  {WITCHDICE_PRESETS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => {
-                        setCustomExpr(preset.label);
-                        setCustomError(null);
-                      }}
-                      title={preset.title}
-                      className="px-2 py-0.5 rounded font-mono text-[10px] text-[#4B3B2E] hover:text-[#231B15] bg-[#F7F1E4] hover:bg-[#EFE5D6] border border-[#D5C2AE] cursor-pointer"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Row 3: Custom Formula + Check Reason */}
-              <form
-                onSubmit={handleCustomRoll}
-                className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
-              >
-                <input
-                  type="text"
-                  value={customLabel}
-                  onChange={(e) => setCustomLabel(e.target.value)}
-                  placeholder="Keterangan cek (misal: Perception / Capture)"
-                  aria-label="Roll check description"
-                  className="gba-well sm:col-span-5 px-2.5 py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
-                />
-                <div className="sm:col-span-7 flex items-center gap-1.5">
+                <form
+                  onSubmit={handleCustomRoll}
+                  className="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0"
+                >
+                  <input
+                    type="text"
+                    value={customLabel}
+                    onChange={(e) => setCustomLabel(e.target.value)}
+                    placeholder="Keterangan cek..."
+                    aria-label="Roll check description"
+                    className="gba-well flex-1 min-w-[120px] h-8 px-2.5 text-xs text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
+                  />
                   <input
                     type="text"
                     value={customExpr}
@@ -524,21 +488,21 @@ export function RollLogPanel({
                       setCustomExpr(e.target.value);
                       if (customError) setCustomError(null);
                     }}
-                    placeholder="1d20 + 5, 4d6kh3, 2d6!, 2d8r1, d%"
+                    placeholder="1d20 + 5"
                     aria-label="Custom dice formula"
-                    className="gba-well flex-1 px-2.5 py-1.5 text-xs font-mono text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+                    className="gba-well w-28 sm:w-32 h-8 px-2.5 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="gba-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer shrink-0"
+                    className="gba-btn h-8 inline-flex items-center gap-1 px-3 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer shrink-0"
                   >
                     <Dices className="w-3.5 h-3.5" />
                     <span>Roll</span>
                   </button>
-                </div>
-              </form>
+                </form>
+              </div>
               {customError && (
-                <p className="text-xs font-medium text-[#B91C1C]">{customError}</p>
+                <p className="text-xs font-medium text-[#B91C1C] dark:text-red-400">{customError}</p>
               )}
             </div>
           )}
@@ -549,8 +513,8 @@ export function RollLogPanel({
           <div className="flex flex-wrap items-center gap-2 justify-between">
             {/* Player Filter Pills */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4B3B2E] mr-1">
-                <Users className="w-3.5 h-3.5 text-[#0284C7]" />
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4B3B2E] dark:text-[#CFC1B2] mr-1">
+                <Users className="w-3.5 h-3.5 text-[#0284C7] dark:text-sky-400" />
                 Player:
               </span>
               <button
@@ -558,8 +522,8 @@ export function RollLogPanel({
                 onClick={() => setSelectedPlayer('all')}
                 className={`gba-btn px-2 py-0.5 text-[11px] font-mono cursor-pointer ${
                   selectedPlayer === 'all'
-                    ? 'bg-[#FEF3C7] border-[#D97706] text-[#92400E] font-bold'
-                    : 'bg-[#FFFDF9] text-[#6D5848] hover:text-[#231B15]'
+                    ? 'bg-[#FEF3C7] dark:bg-amber-950/60 border-[#D97706] dark:border-amber-700/60 text-[#92400E] dark:text-amber-300 font-bold'
+                    : 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
                 }`}
               >
                 Semua ({rollLog.length})
@@ -572,7 +536,7 @@ export function RollLogPanel({
                   className={`gba-btn px-2 py-0.5 text-[11px] font-mono cursor-pointer ${
                     selectedPlayer === pf.name
                       ? 'bg-[#0369A1] border-[#0C4A6E] text-white font-bold'
-                      : 'bg-[#FFFDF9] text-[#6D5848] hover:text-[#231B15]'
+                      : 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
                   }`}
                 >
                   {pf.name} ({pf.count})
@@ -583,17 +547,21 @@ export function RollLogPanel({
             {/* Category + Search */}
             <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
               <div className="relative flex items-center">
-                <Filter className="w-3 h-3 text-[#8C7664] absolute left-2 pointer-events-none" />
+                <Filter className="w-3 h-3 text-[#8C7664] dark:text-[#8C7B6B] absolute left-2 pointer-events-none" />
                 <select
                   value={selectedCategory}
                   onChange={(e) =>
                     setSelectedCategory(e.target.value as 'all' | RollCategory)
                   }
                   aria-label="Filter roll category"
-                  className="gba-well pl-6 pr-2 py-1 text-xs text-[#231B15]"
+                  className="gba-well pl-6 pr-2 py-1 text-xs text-[#231B15] dark:text-[#F3ECE1]"
                 >
                   {CATEGORY_FILTER_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
+                    <option
+                      key={opt.id}
+                      value={opt.id}
+                      className="bg-[#FFFDF9] dark:bg-[#1E1A17] text-[#231B15] dark:text-[#F3ECE1]"
+                    >
                       {opt.label}
                     </option>
                   ))}
@@ -601,14 +569,14 @@ export function RollLogPanel({
               </div>
 
               <div className="relative flex-1 sm:w-44">
-                <Search className="w-3 h-3 text-[#8C7664] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3 h-3 text-[#8C7664] dark:text-[#8C7B6B] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari nama / cek..."
                   aria-label="Search roll history"
-                  className="gba-well w-full pl-6 pr-2 py-1 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+                  className="gba-well w-full pl-6 pr-2 py-1 text-xs text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
                 />
               </div>
             </div>
@@ -619,12 +587,12 @@ export function RollLogPanel({
         {filteredRolls.length === 0 ? (
           <section className="gba-panel p-8 text-center space-y-2 flex flex-col items-center">
             <PokeballIcon variant="poke" className="w-9 h-9" />
-            <p className="font-display text-xs font-bold text-[#231B15] uppercase">
+            <p className="font-display text-xs font-bold text-[#231B15] dark:text-[#F3ECE1] uppercase">
               {rollLog.length === 0
                 ? 'Belum ada History Roll'
                 : 'Tidak ada roll yang cocok dengan filter'}
             </p>
-            <p className="text-xs text-[#6D5848] max-w-md">
+            <p className="text-xs text-[#6D5848] dark:text-[#A89786] max-w-md">
               {rollLog.length === 0
                 ? 'Semua roll dari Anda, player lain, dan GM akan tampil lengkap di sini beserta dadu individual dan keterangan ceknya.'
                 : 'Coba ubah filter Player, Kategori, atau kata kunci pencarian.'}
@@ -643,11 +611,11 @@ export function RollLogPanel({
   /* DOCKED RIGHT SIDEBAR MODE (xl+ when viewing Sheet or Initiative)   */
   /* ------------------------------------------------------------------ */
   return (
-    <aside className="w-full xl:w-[340px] border-l border-[#D5C2AE] shrink-0 bg-[#F5EFE2] flex flex-col h-full min-h-0">
+    <aside className="w-full xl:w-[340px] border-l border-[#D5C2AE] dark:border-[#3E342D] shrink-0 bg-[#F5EFE2] dark:bg-[#1A1613] flex flex-col h-full min-h-0">
       {/* Header & Roll Controls */}
-      <div className="p-3.5 border-b border-[#D5C2AE] space-y-2.5 shrink-0">
+      <div className="p-3 border-b border-[#D5C2AE] dark:border-[#3E342D] space-y-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-sm font-bold text-[#231B15] truncate">
+          <h2 className="font-display text-sm font-bold text-[#231B15] dark:text-[#F3ECE1] truncate">
             Roll Log ({rollLog.length})
           </h2>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -656,7 +624,7 @@ export function RollLogPanel({
                 type="button"
                 onClick={onExpandTab}
                 title="Buka Tab History Penuh"
-                className="gba-btn inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[#92400E] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer"
+                className="gba-btn inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[#92400E] dark:text-amber-300 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
               >
                 <Maximize2 className="w-3 h-3" />
                 <span>Full Tab</span>
@@ -666,7 +634,7 @@ export function RollLogPanel({
               <button
                 type="button"
                 onClick={clearRollLog}
-                className="inline-flex items-center gap-1 text-xs text-[#6D5848] hover:text-[#B91C1C] cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs text-[#6D5848] dark:text-[#A89786] hover:text-[#B91C1C] dark:hover:text-red-400 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear</span>
@@ -677,7 +645,7 @@ export function RollLogPanel({
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Close Roll Log"
-                className="xl:hidden p-1 text-[#6D5848] hover:text-[#231B15] cursor-pointer"
+                className="xl:hidden p-1 text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -685,66 +653,40 @@ export function RollLogPanel({
           </div>
         </div>
 
-        {/* Advantage / Normal / Disadvantage + Custom Modifier */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="gba-well flex-1 grid grid-cols-3 gap-0.5 p-1 min-w-[155px]">
-            {(
-              [
-                { id: 'disadvantage', label: 'Disadv' },
-                { id: 'normal', label: 'Normal' },
-                { id: 'advantage', label: 'Adv' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setRollMode(opt.id)}
-                className={`py-1 rounded text-xs font-semibold cursor-pointer transition-colors ${
-                  rollMode === opt.id
-                    ? opt.id === 'advantage'
-                      ? 'bg-[#15803D] text-white'
-                      : opt.id === 'disadvantage'
-                        ? 'bg-[#B45309] text-white'
-                        : 'bg-[#231B15] text-white'
-                    : 'text-[#6D5848] hover:text-[#231B15]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+        {/* Single-Row Dis / N / Adv + Custom Modifier + Visibility */}
+        <div className="flex items-center justify-between gap-1.5 flex-nowrap">
+          <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
+            <RollModeToggle value={rollMode} onChange={setRollMode} size="xs" />
+            <CustomModifierControl
+              value={customRollModifier}
+              onChange={setCustomRollModifier}
+              compact
+            />
           </div>
 
-          <CustomModifierControl
-            value={customRollModifier}
-            onChange={setCustomRollModifier}
-          />
-        </div>
-
-        {/* Visible / Hidden Toggle */}
-        <div className="gba-well grid grid-cols-2 gap-1 p-1">
           <button
             type="button"
-            onClick={() => setRollVisibility('visible')}
-            className={`inline-flex items-center justify-center gap-1.5 py-1 rounded text-xs font-semibold cursor-pointer ${
-              rollVisibility === 'visible'
-                ? 'bg-[#15803D] text-white'
-                : 'text-[#6D5848] hover:text-[#231B15]'
-            }`}
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>Player &amp; GM</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setRollVisibility('hidden')}
-            className={`inline-flex items-center justify-center gap-1.5 py-1 rounded text-xs font-semibold cursor-pointer ${
+            onClick={() =>
+              setRollVisibility(rollVisibility === 'visible' ? 'hidden' : 'visible')
+            }
+            title="Toggle Visible vs Hidden (GM + Roller only)"
+            className={`gba-btn h-7 inline-flex items-center gap-1 px-2 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap ${
               rollVisibility === 'hidden'
-                ? 'bg-[#6B21A8] text-white'
-                : 'text-[#6D5848] hover:text-[#231B15]'
+                ? 'bg-[#6B21A8] border-[#581C87] text-white'
+                : 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#231B15] dark:text-[#F3ECE1] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26]'
             }`}
           >
-            <EyeOff className="w-3.5 h-3.5" />
-            <span>Hidden (GM)</span>
+            {rollVisibility === 'hidden' ? (
+              <>
+                <EyeOff className="w-3.5 h-3.5" />
+                <span>GM</span>
+              </>
+            ) : (
+              <>
+                <Eye className="w-3.5 h-3.5 text-[#15803D] dark:text-emerald-400" />
+                <span>All</span>
+              </>
+            )}
           </button>
         </div>
 
@@ -755,7 +697,7 @@ export function RollLogPanel({
               key={die.label}
               type="button"
               onClick={() => handleQuickDieRoll(die.expr, die.label)}
-              className="gba-btn flex-1 py-1 font-mono text-[10px] font-bold text-[#92400E] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer"
+              className="gba-btn flex-1 py-1 font-mono text-[10px] font-bold text-[#92400E] dark:text-amber-300 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
               title={`Roll ${die.expr}`}
             >
               {die.label}
@@ -771,7 +713,7 @@ export function RollLogPanel({
             onChange={(e) => setCustomLabel(e.target.value)}
             placeholder="Untuk cek apa? (misal: Cek Jebakan)"
             aria-label="Roll check description"
-            className="gba-well bg-[#FFFDF9] w-full px-2.5 py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+            className="gba-well bg-[#FFFDF9] dark:bg-[#1E1A17] w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
           />
           <div className="flex items-center gap-1.5">
             <input
@@ -783,7 +725,7 @@ export function RollLogPanel({
               }}
               placeholder="1d20+5 / 4d6kh3 / 2d6!"
               aria-label="Custom dice formula"
-              className="gba-well bg-[#FFFDF9] flex-1 px-2.5 py-1.5 text-xs font-mono text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+              className="gba-well bg-[#FFFDF9] dark:bg-[#1E1A17] flex-1 px-2.5 py-1.5 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
             />
             <button
               type="submit"
@@ -793,7 +735,7 @@ export function RollLogPanel({
               <span>Roll</span>
             </button>
           </div>
-          {customError && <p className="text-xs font-medium text-[#B91C1C]">{customError}</p>}
+          {customError && <p className="text-xs font-medium text-[#B91C1C] dark:text-red-400">{customError}</p>}
         </form>
       </div>
 
@@ -802,8 +744,8 @@ export function RollLogPanel({
         {rollLog.length === 0 ? (
           <div className="gba-panel p-6 text-center space-y-2 flex flex-col items-center">
             <PokeballIcon variant="poke" className="w-8 h-8" />
-            <p className="font-display text-xs font-bold text-[#231B15]">BELUM ADA HISTORY ROLL</p>
-            <p className="text-xs text-[#6D5848]">
+            <p className="font-display text-xs font-bold text-[#231B15] dark:text-[#F3ECE1]">BELUM ADA HISTORY ROLL</p>
+            <p className="text-xs text-[#6D5848] dark:text-[#A89786]">
               Setiap roll Ability, Save, Skill, Move, atau Initiative akan muncul di sini.
             </p>
           </div>
@@ -813,13 +755,13 @@ export function RollLogPanel({
       </div>
 
       {/* OBR Context Footer */}
-      <div className="px-4 py-2 border-t border-[#D5C2AE] bg-[#EFE5D6] text-xs text-[#4B3B2E] flex items-center justify-between">
+      <div className="px-4 py-2 border-t border-[#D5C2AE] dark:border-[#3E342D] bg-[#EFE5D6] dark:bg-[#1E1A17] text-xs text-[#4B3B2E] dark:text-[#CFC1B2] flex items-center justify-between">
         <span>
           {obrState.isAvailable
             ? `Owlbear Room (${obrState.partyCount})`
             : 'Browser Preview'}
         </span>
-        <span className="font-mono text-[10px] font-bold text-[#92400E]">{obrState.role}</span>
+        <span className="font-mono text-[10px] font-bold text-[#92400E] dark:text-amber-300">{obrState.role}</span>
       </div>
     </aside>
   );

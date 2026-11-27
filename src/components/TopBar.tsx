@@ -6,14 +6,17 @@ import {
   History,
   Maximize2,
   Minimize2,
+  Moon,
   MoreHorizontal,
   RefreshCw,
   RotateCcw,
+  Sun,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useCharacterStore } from '../store/useCharacterStore';
 import { setObrPopoverSize } from '../utils/obrBridge';
 import { importFromPoke5eLink } from '../utils/poke5eImporter';
+import { useTheme } from '../utils/theme';
 import { PokedexLens } from './PokemonAccessories';
 
 interface TopBarProps {
@@ -40,6 +43,7 @@ export function TopBar({
   const [justUpdated, setJustUpdated] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     if (!showMobileMenu) return;
@@ -110,7 +114,7 @@ export function TopBar({
   };
 
   return (
-    <header className="h-12 border-b border-[#8C1D1D] bg-[#B91C1C] px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 shrink-0 relative z-30">
+    <header className="h-12 border-b border-[#8C1D1D] dark:border-[#5C1414] bg-[#B91C1C] dark:bg-[#7F1D1D] px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 shrink-0 relative z-30">
       <div className="flex items-center gap-2 min-w-0">
         <PokedexLens className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
         <span className="font-display text-sm font-bold tracking-tight text-white whitespace-nowrap shrink-0">
@@ -126,10 +130,25 @@ export function TopBar({
       <nav className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button
           type="button"
-          onClick={onOpenImport}
-          className="gba-btn inline-flex items-center gap-1.5 px-2.5 min-h-[38px] sm:min-h-[32px] text-xs font-semibold text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] border-[#8C1D1D]/40 whitespace-nowrap shrink-0 cursor-pointer"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+          className="gba-btn inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 min-h-[38px] sm:min-h-[32px] text-xs font-semibold text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] border-[#8C1D1D]/40 dark:border-[#4A3F35] whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <FileUp className="w-3.5 h-3.5 text-[#B91C1C]" />
+          {theme === 'dark' ? (
+            <Sun className="w-3.5 h-3.5 text-amber-400" />
+          ) : (
+            <Moon className="w-3.5 h-3.5 text-[#6D5848]" />
+          )}
+          <span className="hidden sm:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenImport}
+          className="gba-btn inline-flex items-center gap-1.5 px-2.5 min-h-[38px] sm:min-h-[32px] text-xs font-semibold text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] border-[#8C1D1D]/40 dark:border-[#4A3F35] whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <FileUp className="w-3.5 h-3.5 text-[#B91C1C] dark:text-red-400" />
           <span>Import</span>
         </button>
 
@@ -159,9 +178,9 @@ export function TopBar({
           type="button"
           onClick={onExportJson}
           title="Export Party JSON"
-          className="gba-btn hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] border-[#8C1D1D]/40 whitespace-nowrap shrink-0 cursor-pointer"
+          className="gba-btn hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] border-[#8C1D1D]/40 dark:border-[#4A3F35] whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Download className="w-3.5 h-3.5 text-[#6D5848]" />
+          <Download className="w-3.5 h-3.5 text-[#6D5848] dark:text-[#A89786]" />
           <span>Export</span>
         </button>
 
@@ -169,9 +188,9 @@ export function TopBar({
           type="button"
           onClick={resetToStarterParty}
           title="Load sample Trainer & Pokémon party"
-          className="gba-btn hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] border-[#8C1D1D]/40 whitespace-nowrap shrink-0 cursor-pointer"
+          className="gba-btn hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] border-[#8C1D1D]/40 dark:border-[#4A3F35] whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-[#6D5848]" />
+          <RotateCcw className="w-3.5 h-3.5 text-[#6D5848] dark:text-[#A89786]" />
           <span>Sample</span>
         </button>
 
@@ -180,7 +199,7 @@ export function TopBar({
             type="button"
             onClick={handleToggleObrSize}
             title={isExpandedObr ? 'Shrink to Medium Popover (540×640)' : 'Expand Popover'}
-            className="gba-btn hidden md:inline-flex items-center justify-center p-1.5 text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] border-[#8C1D1D]/40 shrink-0 cursor-pointer"
+            className="gba-btn hidden md:inline-flex items-center justify-center p-1.5 text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] border-[#8C1D1D]/40 dark:border-[#4A3F35] shrink-0 cursor-pointer"
           >
             {isExpandedObr ? (
               <Minimize2 className="w-3.5 h-3.5" />
@@ -194,9 +213,9 @@ export function TopBar({
         <button
           type="button"
           onClick={onToggleMobileLog}
-          className="gba-btn hidden lg:inline-flex xl:hidden items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#231B15] bg-[#FEF3C7] hover:bg-[#FDE68A] border-[#D97706]/50 whitespace-nowrap shrink-0 cursor-pointer"
+          className="gba-btn hidden lg:inline-flex xl:hidden items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#231B15] dark:text-amber-200 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/50 dark:border-amber-700/60 whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <History className="w-3.5 h-3.5 text-[#B45309]" />
+          <History className="w-3.5 h-3.5 text-[#B45309] dark:text-amber-400" />
           <span>Log</span>
           {unreadLogCount > 0 && (
             <span className="font-mono tabular-nums text-[11px]">({unreadLogCount})</span>
@@ -210,7 +229,7 @@ export function TopBar({
             onClick={() => setShowMobileMenu((prev) => !prev)}
             aria-expanded={showMobileMenu}
             aria-label="More actions"
-            className="gba-btn inline-flex items-center justify-center w-10 h-10 text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] border-[#8C1D1D]/40 shrink-0 cursor-pointer"
+            className="gba-btn inline-flex items-center justify-center w-10 h-10 text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] border-[#8C1D1D]/40 dark:border-[#4A3F35] shrink-0 cursor-pointer"
           >
             <MoreHorizontal className="w-4 h-4" />
           </button>
@@ -220,12 +239,28 @@ export function TopBar({
               <button
                 type="button"
                 onClick={() => {
+                  toggleTheme();
+                  setShowMobileMenu(false);
+                }}
+                className="gba-btn w-full flex items-center gap-2 px-3 min-h-[42px] text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer text-left"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5 text-[#6D5848] shrink-0" />
+                )}
+                <span>{theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
                   onExportJson();
                   setShowMobileMenu(false);
                 }}
-                className="gba-btn w-full flex items-center gap-2 px-3 min-h-[42px] text-xs font-medium text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] cursor-pointer text-left"
+                className="gba-btn w-full flex items-center gap-2 px-3 min-h-[42px] text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer text-left"
               >
-                <Download className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
+                <Download className="w-3.5 h-3.5 text-[#0284C7] dark:text-sky-400 shrink-0" />
                 <span>Export JSON</span>
               </button>
 
@@ -235,9 +270,9 @@ export function TopBar({
                   resetToStarterParty();
                   setShowMobileMenu(false);
                 }}
-                className="gba-btn w-full flex items-center gap-2 px-3 min-h-[42px] text-xs font-medium text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] cursor-pointer text-left"
+                className="gba-btn w-full flex items-center gap-2 px-3 min-h-[42px] text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer text-left"
               >
-                <RotateCcw className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                <RotateCcw className="w-3.5 h-3.5 text-[#B45309] dark:text-amber-400 shrink-0" />
                 <span>Load Sample Party</span>
               </button>
 
@@ -248,12 +283,12 @@ export function TopBar({
                     handleToggleObrSize();
                     setShowMobileMenu(false);
                   }}
-                  className="gba-btn w-full flex items-center gap-2 px-3 min-h-[42px] text-xs font-medium text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] cursor-pointer text-left"
+                  className="gba-btn w-full flex items-center gap-2 px-3 min-h-[42px] text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer text-left"
                 >
                   {isExpandedObr ? (
-                    <Minimize2 className="w-3.5 h-3.5 text-[#6D5848] shrink-0" />
+                    <Minimize2 className="w-3.5 h-3.5 text-[#6D5848] dark:text-[#A89786] shrink-0" />
                   ) : (
-                    <Maximize2 className="w-3.5 h-3.5 text-[#6D5848] shrink-0" />
+                    <Maximize2 className="w-3.5 h-3.5 text-[#6D5848] dark:text-[#A89786] shrink-0" />
                   )}
                   <span>{isExpandedObr ? 'Shrink Popover' : 'Expand Popover'}</span>
                 </button>

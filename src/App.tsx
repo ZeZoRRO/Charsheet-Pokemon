@@ -190,7 +190,7 @@ export default function App() {
   );
 
   return (
-    <div className="h-screen w-full bg-[#FBF7EE] text-[#231B15] flex flex-col overflow-hidden overflow-x-hidden">
+    <div className="h-screen w-full bg-[#FBF7EE] dark:bg-[#151210] text-[#231B15] dark:text-[#F3ECE1] flex flex-col overflow-hidden overflow-x-hidden">
       <TopBar
         onOpenImport={() => setShowImportModal(true)}
         onExportJson={handleExportJson}
@@ -199,7 +199,7 @@ export default function App() {
       />
 
       {/* Desktop/Tablet Mode Switcher: Sheet | Initiative | History (lg+) */}
-      <div className="hidden lg:flex bg-[#F4ECE0] border-b border-[#D5C2AE] px-4 lg:px-6 items-center justify-between gap-2 shrink-0">
+      <div className="hidden lg:flex bg-[#F4ECE0] dark:bg-[#1A1613] border-b border-[#D5C2AE] dark:border-[#3E342D] px-4 lg:px-6 items-center justify-between gap-2 shrink-0">
         <div
           className="flex items-center gap-1.5 py-1.5 overflow-x-auto min-w-0"
           role="tablist"
@@ -212,12 +212,12 @@ export default function App() {
             onClick={() => handleSelectTab('sheet')}
             className={`gba-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'sheet'
-                ? 'bg-[#FFFDF9] text-[#B91C1C] border-[#9E7352]'
-                : 'bg-transparent border-transparent text-[#6D5848] hover:text-[#231B15] hover:bg-[#FFFDF9]/60'
+                ? 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#B91C1C] dark:text-red-400 border-[#9E7352] dark:border-[#6B5A4D]'
+                : 'bg-transparent border-transparent text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] hover:bg-[#FFFDF9]/60 dark:hover:bg-[#26211D]/70'
             }`}
           >
             {activeTab === 'sheet' ? (
-              <PixelCursor className="w-2.5 h-2.5 text-[#C62828]" />
+              <PixelCursor className="w-2.5 h-2.5 text-[#C62828] dark:text-red-400" />
             ) : (
               <ScrollText className="w-3.5 h-3.5" />
             )}
@@ -231,17 +231,17 @@ export default function App() {
             onClick={() => handleSelectTab('initiative')}
             className={`gba-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'initiative'
-                ? 'bg-[#FFFDF9] text-[#9A3412] border-[#9E7352]'
-                : 'bg-transparent border-transparent text-[#6D5848] hover:text-[#231B15] hover:bg-[#FFFDF9]/60'
+                ? 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#9A3412] dark:text-amber-400 border-[#9E7352] dark:border-[#6B5A4D]'
+                : 'bg-transparent border-transparent text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] hover:bg-[#FFFDF9]/60 dark:hover:bg-[#26211D]/70'
             }`}
           >
             {activeTab === 'initiative' ? (
-              <PixelCursor className="w-2.5 h-2.5 text-[#D97706]" />
+              <PixelCursor className="w-2.5 h-2.5 text-[#D97706] dark:text-amber-400" />
             ) : (
               <ListOrdered className="w-3.5 h-3.5" />
             )}
             <span>Initiative</span>
-            <span className="font-mono tabular-nums text-[11px] text-[#6D5848]">
+            <span className="font-mono tabular-nums text-[11px] text-[#6D5848] dark:text-[#A89786]">
               ({initiativeList.length})
             </span>
           </button>
@@ -253,21 +253,21 @@ export default function App() {
             onClick={() => handleSelectTab('history')}
             className={`gba-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'history'
-                ? 'bg-[#FFFDF9] text-[#15803D] border-[#9E7352]'
-                : 'bg-transparent border-transparent text-[#6D5848] hover:text-[#231B15] hover:bg-[#FFFDF9]/60'
+                ? 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#15803D] dark:text-emerald-400 border-[#9E7352] dark:border-[#6B5A4D]'
+                : 'bg-transparent border-transparent text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] hover:bg-[#FFFDF9]/60 dark:hover:bg-[#26211D]/70'
             }`}
           >
             {activeTab === 'history' ? (
-              <PixelCursor className="w-2.5 h-2.5 text-[#16A34A]" />
+              <PixelCursor className="w-2.5 h-2.5 text-[#16A34A] dark:text-emerald-400" />
             ) : (
               <History className="w-3.5 h-3.5" />
             )}
             <span>History</span>
-            <span className="font-mono tabular-nums text-[11px] text-[#6D5848]">
+            <span className="font-mono tabular-nums text-[11px] text-[#6D5848] dark:text-[#A89786]">
               ({rollLog.length})
             </span>
             {unreadCount > 0 && (
-              <span className="font-mono tabular-nums text-[10px] font-bold bg-[#FEF3C7] border border-[#D97706] text-[#92400E] px-1.5 py-0.5 rounded leading-none">
+              <span className="font-mono tabular-nums text-[10px] font-bold bg-[#FEF3C7] dark:bg-amber-950/70 border border-[#D97706] dark:border-amber-700 text-[#92400E] dark:text-amber-300 px-1.5 py-0.5 rounded leading-none">
                 +{unreadCount}
               </span>
             )}
@@ -283,17 +283,17 @@ export default function App() {
                 ? `Round ${initiativeRound} · Active Turn: ${currentTurn.characterName}`
                 : `Round ${initiativeRound} · Open Initiative Tracker`
             }
-            className="gba-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs bg-[#FFFDF9] hover:bg-[#F7F1E4] text-[#231B15] max-w-[220px] cursor-pointer shrink-0"
+            className="gba-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F7F1E4] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] max-w-[220px] cursor-pointer shrink-0"
           >
-            <span className="font-mono tabular-nums font-bold text-[#92400E] bg-[#FEF3C7] border border-[#D97706]/40 px-1.5 py-0.5 rounded leading-none">
+            <span className="font-mono tabular-nums font-bold text-[#92400E] dark:text-amber-300 bg-[#FEF3C7] dark:bg-amber-950/70 border border-[#D97706]/40 dark:border-amber-700/60 px-1.5 py-0.5 rounded leading-none">
               R{initiativeRound}
             </span>
             {currentTurn ? (
-              <span className="truncate text-[#231B15] font-medium">
+              <span className="truncate text-[#231B15] dark:text-[#F3ECE1] font-medium">
                 ▶ {currentTurn.characterName}
               </span>
             ) : (
-              <span className="text-[#6D5848]">Round {initiativeRound}</span>
+              <span className="text-[#6D5848] dark:text-[#A89786]">Round {initiativeRound}</span>
             )}
           </button>
 
@@ -346,10 +346,10 @@ export default function App() {
 
             return (
               <div
-                className={`xl:hidden fixed bottom-[62px] lg:bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:w-[372px] z-30 rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_6px_18px_rgba(35,27,21,0.12)] ${
+                className={`xl:hidden fixed bottom-[62px] lg:bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:w-[372px] z-30 rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_6px_18px_rgba(35,27,21,0.12)] dark:shadow-[0_6px_22px_rgba(0,0,0,0.45)] ${
                   latestRoll.visibility === 'hidden'
-                    ? 'bg-[#F5F0FA] border-[#7E22CE]'
-                    : 'bg-[#FFFDF9] border-[#8E5B37]'
+                    ? 'bg-[#F5F0FA] dark:bg-[#241B30] border-[#7E22CE] dark:border-purple-600/70'
+                    : 'bg-[#FFFDF9] dark:bg-[#1E1A17] border-[#8E5B37] dark:border-[#5C4C40]'
                 }`}
               >
                 <button
@@ -357,31 +357,31 @@ export default function App() {
                   onClick={() => handleSelectTab('history')}
                   className="flex-1 min-w-0 text-left cursor-pointer"
                 >
-                  <div className="text-xs text-[#231B15] font-semibold truncate leading-snug">
+                  <div className="text-xs text-[#231B15] dark:text-[#F3ECE1] font-semibold truncate leading-snug">
                     {latestRoll.visibility === 'hidden' ? '[GM] ' : ''}
                     {latestRoll.characterName} ·{' '}
-                    <span className="font-medium text-[#6D5848]">{rollHeader}</span>
+                    <span className="font-medium text-[#6D5848] dark:text-[#A89786]">{rollHeader}</span>
                   </div>
                   <div className="mt-1 flex items-center gap-1.5 min-w-0 font-mono tabular-nums text-xs leading-tight">
                     {rollDetail.modeTag && (
                       <span
                         className={`px-1 py-[1px] rounded text-[10px] font-bold uppercase leading-none shrink-0 ${
                           rollDetail.modeTag === 'ADV'
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                            : 'bg-amber-100 text-amber-900 border border-amber-300'
+                            ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/70'
+                            : 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/70'
                         }`}
                       >
                         {rollDetail.modeTag}
                       </span>
                     )}
-                    <span className="truncate text-[#4B3B2E]">{rollDetail.diceBody}</span>
+                    <span className="truncate text-[#4B3B2E] dark:text-[#CFC1B2]">{rollDetail.diceBody}</span>
                     <span
                       className={`font-bold shrink-0 ${
                         latestRoll.isCrit
-                          ? 'text-[#15803D]'
+                          ? 'text-[#15803D] dark:text-emerald-400'
                           : latestRoll.isFumble
-                            ? 'text-[#C62828]'
-                            : 'text-[#231B15]'
+                            ? 'text-[#C62828] dark:text-red-400'
+                            : 'text-[#231B15] dark:text-[#F3ECE1]'
                       }`}
                     >
                       → {latestRoll.total}
@@ -393,7 +393,7 @@ export default function App() {
                   type="button"
                   onClick={() => setDismissedRollId(latestRoll.id)}
                   aria-label="Close roll notification"
-                  className="px-2 py-1 text-xs font-medium text-[#6D5848] hover:text-[#231B15] shrink-0 cursor-pointer inline-flex items-center gap-1"
+                  className="px-2 py-1 text-xs font-medium text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] shrink-0 cursor-pointer inline-flex items-center gap-1"
                 >
                   <span className="hidden sm:inline">Close</span>
                   <X className="w-3.5 h-3.5 sm:hidden" />
@@ -406,7 +406,7 @@ export default function App() {
       {/* Fixed Mobile Bottom Tab Bar (< lg) */}
       <nav
         aria-label="Mobile Workspace Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFDF9]/95 backdrop-blur-sm border-t border-[#CBB59D] pb-safe"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFDF9]/95 dark:bg-[#1E1A17]/95 backdrop-blur-sm border-t border-[#CBB59D] dark:border-[#3E342D] pb-safe"
       >
         <div className="grid grid-cols-3 h-14">
           <button
@@ -416,19 +416,19 @@ export default function App() {
             onClick={() => handleSelectTab('sheet')}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-semibold cursor-pointer transition-colors ${
               activeTab === 'sheet'
-                ? 'text-[#B91C1C] bg-[#FBF7EE]'
-                : 'text-[#6D5848] hover:text-[#231B15]'
+                ? 'text-[#B91C1C] dark:text-red-400 bg-[#FBF7EE] dark:bg-[#26211D]'
+                : 'text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
             }`}
           >
             {activeTab === 'sheet' && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 inset-x-4 h-0.5 bg-[#C62828] rounded-full"
+                className="absolute top-0 inset-x-4 h-0.5 bg-[#C62828] dark:bg-red-400 rounded-full"
               />
             )}
             <ScrollText
               className={`w-4 h-4 ${
-                activeTab === 'sheet' ? 'text-[#C62828]' : 'text-[#6D5848]'
+                activeTab === 'sheet' ? 'text-[#C62828] dark:text-red-400' : 'text-[#6D5848] dark:text-[#A89786]'
               }`}
             />
             <span className="whitespace-nowrap">Sheet</span>
@@ -441,24 +441,24 @@ export default function App() {
             onClick={() => handleSelectTab('initiative')}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-semibold cursor-pointer transition-colors ${
               activeTab === 'initiative'
-                ? 'text-[#9A3412] bg-[#FBF7EE]'
-                : 'text-[#6D5848] hover:text-[#231B15]'
+                ? 'text-[#9A3412] dark:text-amber-400 bg-[#FBF7EE] dark:bg-[#26211D]'
+                : 'text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
             }`}
           >
             {activeTab === 'initiative' && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 inset-x-4 h-0.5 bg-[#D97706] rounded-full"
+                className="absolute top-0 inset-x-4 h-0.5 bg-[#D97706] dark:bg-amber-400 rounded-full"
               />
             )}
             <div className="relative inline-flex items-center">
               <ListOrdered
                 className={`w-4 h-4 ${
-                  activeTab === 'initiative' ? 'text-[#D97706]' : 'text-[#6D5848]'
+                  activeTab === 'initiative' ? 'text-[#D97706] dark:text-amber-400' : 'text-[#6D5848] dark:text-[#A89786]'
                 }`}
               />
               {initiativeList.length > 0 && (
-                <span className="ml-1 font-mono tabular-nums text-[10px] font-bold px-1 rounded bg-[#FEF3C7] border border-[#D97706]/40 text-[#92400E]">
+                <span className="ml-1 font-mono tabular-nums text-[10px] font-bold px-1 rounded bg-[#FEF3C7] dark:bg-amber-950/70 border border-[#D97706]/40 dark:border-amber-700/60 text-[#92400E] dark:text-amber-300">
                   {initiativeList.length}
                 </span>
               )}
@@ -475,29 +475,29 @@ export default function App() {
             onClick={() => handleSelectTab('history')}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-semibold cursor-pointer transition-colors ${
               activeTab === 'history'
-                ? 'text-[#15803D] bg-[#FBF7EE]'
-                : 'text-[#6D5848] hover:text-[#231B15]'
+                ? 'text-[#15803D] dark:text-emerald-400 bg-[#FBF7EE] dark:bg-[#26211D]'
+                : 'text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
             }`}
           >
             {activeTab === 'history' && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 inset-x-4 h-0.5 bg-[#16A34A] rounded-full"
+                className="absolute top-0 inset-x-4 h-0.5 bg-[#16A34A] dark:bg-emerald-400 rounded-full"
               />
             )}
             <div className="relative inline-flex items-center">
               <History
                 className={`w-4 h-4 ${
-                  activeTab === 'history' ? 'text-[#16A34A]' : 'text-[#6D5848]'
+                  activeTab === 'history' ? 'text-[#16A34A] dark:text-emerald-400' : 'text-[#6D5848] dark:text-[#A89786]'
                 }`}
               />
               {unreadCount > 0 ? (
-                <span className="ml-1 font-mono tabular-nums text-[10px] font-bold px-1 rounded bg-[#FEF3C7] border border-[#D97706]/40 text-[#92400E]">
+                <span className="ml-1 font-mono tabular-nums text-[10px] font-bold px-1 rounded bg-[#FEF3C7] dark:bg-amber-950/70 border border-[#D97706]/40 dark:border-amber-700/60 text-[#92400E] dark:text-amber-300">
                   +{unreadCount}
                 </span>
               ) : (
                 rollLog.length > 0 && (
-                  <span className="ml-1 font-mono tabular-nums text-[10px] text-[#6D5848]">
+                  <span className="ml-1 font-mono tabular-nums text-[10px] text-[#6D5848] dark:text-[#A89786]">
                     {rollLog.length}
                   </span>
                 )

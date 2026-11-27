@@ -69,33 +69,35 @@ export function CustomModifierControl({
   return (
     <div
       title="Custom d20 Modifier (mis. Helping Hand / Bless) — otomatis reset setelah 1× roll d20"
-      className={`inline-flex items-center rounded-lg border bg-[#FFFDF9] p-0.5 shrink-0 transition-colors ${
+      className={`inline-flex items-center rounded-lg border bg-[#FFFDF9] dark:bg-[#26211D] p-0.5 shrink-0 transition-colors ${
         isPositive
-          ? 'border-[#D97706]'
+          ? 'border-[#D97706] dark:border-amber-500'
           : isNegative
-            ? 'border-[#C62828]'
-            : 'border-[#CBB59D]'
+            ? 'border-[#C62828] dark:border-red-500'
+            : 'border-[#CBB59D] dark:border-[#453A32]'
       }`}
     >
-      <span
-        className={`font-display text-[10px] font-bold uppercase tracking-wider px-1.5 select-none whitespace-nowrap ${
-          isPositive
-            ? 'text-[#B45309]'
-            : isNegative
-              ? 'text-[#C62828]'
-              : 'text-[#6D5848]'
-        } ${compact ? 'hidden sm:inline' : ''}`}
-      >
-        Mod
-      </span>
+      {!compact && (
+        <span
+          className={`font-display text-[10px] font-bold uppercase tracking-wider px-1 select-none whitespace-nowrap ${
+            isPositive
+              ? 'text-[#B45309] dark:text-amber-400'
+              : isNegative
+                ? 'text-[#C62828] dark:text-red-400'
+                : 'text-[#6D5848] dark:text-[#A89786]'
+          }`}
+        >
+          Mod
+        </span>
+      )}
 
       <button
         type="button"
         onClick={() => handleStep(-1)}
         aria-label="Kurangi custom modifier"
         title="Kurangi 1"
-        className={`inline-flex items-center justify-center rounded text-[#6D5848] hover:text-[#231B15] hover:bg-[#F5EFE2] cursor-pointer transition-colors ${
-          compact ? 'w-7 h-8 sm:w-6 sm:h-6' : 'w-6 h-6'
+        className={`inline-flex items-center justify-center rounded text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer transition-colors ${
+          compact ? 'w-6 h-6' : 'w-6 h-7'
         }`}
       >
         <Minus className="w-3 h-3" />
@@ -125,13 +127,13 @@ export function CustomModifierControl({
           }
         }}
         placeholder="0"
-        className={`w-10 text-center font-mono tabular-nums text-xs font-bold bg-transparent focus:outline-none ${
+        className={`w-8 text-center font-mono tabular-nums text-xs font-bold bg-transparent focus:outline-none ${
           isPositive
-            ? 'text-[#B45309]'
+            ? 'text-[#B45309] dark:text-amber-400'
             : isNegative
-              ? 'text-[#C62828]'
-              : 'text-[#231B15]'
-        } ${compact ? 'h-8 sm:h-6' : 'h-6'}`}
+              ? 'text-[#C62828] dark:text-red-400'
+              : 'text-[#231B15] dark:text-[#F3ECE1]'
+        } ${compact ? 'h-6' : 'h-7'}`}
       />
 
       <button
@@ -139,8 +141,8 @@ export function CustomModifierControl({
         onClick={() => handleStep(1)}
         aria-label="Tambah custom modifier"
         title="Tambah 1"
-        className={`inline-flex items-center justify-center rounded text-[#6D5848] hover:text-[#231B15] hover:bg-[#F5EFE2] cursor-pointer transition-colors ${
-          compact ? 'w-7 h-8 sm:w-6 sm:h-6' : 'w-6 h-6'
+        className={`inline-flex items-center justify-center rounded text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer transition-colors ${
+          compact ? 'w-6 h-6' : 'w-6 h-7'
         }`}
       >
         <Plus className="w-3 h-3" />
@@ -155,8 +157,8 @@ export function CustomModifierControl({
           }}
           aria-label="Reset custom modifier"
           title="Reset modifier ke 0"
-          className={`inline-flex items-center justify-center rounded text-[#6D5848] hover:text-[#B91C1C] hover:bg-rose-50 cursor-pointer transition-colors ml-0.5 ${
-            compact ? 'w-6 h-8 sm:w-5 sm:h-6' : 'w-5 h-6'
+          className={`inline-flex items-center justify-center rounded text-[#6D5848] dark:text-[#A89786] hover:text-[#B91C1C] dark:hover:text-red-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 cursor-pointer transition-colors ${
+            compact ? 'w-5 h-6' : 'w-5 h-7'
           }`}
         >
           <X className="w-3 h-3" />

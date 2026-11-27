@@ -1,17 +1,44 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
+    color-scheme: light;
     --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
     --surface-canvas: #fbf7ee;
     --surface-card: #fffdf9;
     --surface-subtle: #f5efe2;
+    --surface-well: #f7f1e4;
     --border-hairline: #cbb59d;
+    --border-well: #d5c2ae;
+    --border-btn: #bfa388;
     --border-strong: #9e7352;
     --ink-primary: #231b15;
     --ink-muted: #6d5848;
+    --focus-ring: #c62828;
+    --scroll-track: #f3ece0;
+    --scroll-thumb: #cbb59d;
+    --scroll-thumb-hover: #a98b6f;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --surface-canvas: #151210;
+    --surface-card: #1e1a17;
+    --surface-subtle: #26211d;
+    --surface-well: #26211d;
+    --border-hairline: #3e342d;
+    --border-well: #453a32;
+    --border-btn: #52453b;
+    --border-strong: #736051;
+    --ink-primary: #f3ece1;
+    --ink-muted: #a89786;
+    --focus-ring: #ef4444;
+    --scroll-track: #1a1613;
+    --scroll-thumb: #453a32;
+    --scroll-thumb-hover: #5e4f44;
   }
 
   html,
@@ -50,33 +77,33 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #c62828;
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 }
 
-/* Clean warm Pokédex handbook cream backdrop */
+/* Clean warm Pokédex handbook backdrop (light & dark) */
 .gba-canvas-bg {
-  background-color: #fbf7ee;
+  background-color: var(--surface-canvas);
 }
 
 /* Minimalist flat card surface with crisp 1px border */
 .gba-panel {
-  background-color: #fffdf9;
-  border: 1px solid #cbb59d;
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-hairline);
   border-radius: 0.625rem;
 }
 
 /* Clean subtle input / inset field */
 .gba-well {
-  background-color: #f7f1e4;
-  border: 1px solid #d5c2ae;
+  background-color: var(--surface-well);
+  border: 1px solid var(--border-well);
   border-radius: 0.5rem;
 }
 
 /* Crisp tactile outline/flat action button */
 .gba-btn {
-  border: 1px solid #bfa388;
+  border: 1px solid var(--border-btn);
   border-radius: 0.5rem;
   transition:
     transform 100ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -110,21 +137,21 @@
   }
 }
 
-/* Subtle warm parchment scrollbar */
+/* Subtle warm parchment / obsidian scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f3ece0;
+  background: var(--scroll-track);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbb59d;
+  background: var(--scroll-thumb);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a98b6f;
+  background: var(--scroll-thumb-hover);
 }

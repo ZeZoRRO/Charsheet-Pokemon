@@ -21,6 +21,7 @@ import {
   syncInitiativeToObr,
   syncPlayerInitiativeBackupToObr,
 } from './utils/obrBridge';
+import { useTheme } from './utils/theme';
 
 const HUD_DISMISSED_SESSION_KEY = 'pokemon5e-hud-dismissed-session';
 
@@ -71,6 +72,8 @@ function computeNextEndTurnState(current: InitiativeSyncState): InitiativeSyncSt
 }
 
 function FloatingHudApp() {
+  useTheme();
+
   const urlParams =
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search)

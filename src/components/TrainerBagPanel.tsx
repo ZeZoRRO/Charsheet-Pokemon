@@ -64,15 +64,15 @@ function CategoryIcon({
     return <PokeballIcon variant={variant} className="w-4 h-4 shrink-0" />;
   }
   if (category === 'medicine') {
-    return <HeartPulse className="w-4 h-4 text-[#15803D] shrink-0" />;
+    return <HeartPulse className="w-4 h-4 text-[#15803D] dark:text-emerald-400 shrink-0" />;
   }
   if (category === 'held') {
-    return <Sparkles className="w-4 h-4 text-[#B45309] shrink-0" />;
+    return <Sparkles className="w-4 h-4 text-[#B45309] dark:text-amber-400 shrink-0" />;
   }
   if (category === 'key') {
-    return <KeyRound className="w-4 h-4 text-[#0284C7] shrink-0" />;
+    return <KeyRound className="w-4 h-4 text-[#0284C7] dark:text-sky-400 shrink-0" />;
   }
-  return <Backpack className="w-4 h-4 text-[#6D5848] shrink-0" />;
+  return <Backpack className="w-4 h-4 text-[#6D5848] dark:text-[#A89786] shrink-0" />;
 }
 
 export function TrainerBagPanel({
@@ -291,30 +291,28 @@ export function TrainerBagPanel({
     : null;
 
   return (
-    <section className="gba-panel p-3.5 sm:p-4 space-y-3 min-w-0">
-      {/* Header: Title, Money, Add Item CTA */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <h3 className="font-display text-sm font-bold text-[#231B15]">
-              Trainer Bag
-            </h3>
-            <span className="text-xs text-[#6D5848] font-mono tabular-nums">
-              {items.length} jenis · {totalUnits} total
-            </span>
-          </div>
+    <section className="gba-panel p-3 space-y-3 min-w-0">
+      {/* Header: Title & Money / Add CTA */}
+      <div className="flex flex-col gap-2">
+        <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <h3 className="font-display text-sm font-bold text-[#231B15] dark:text-[#F3ECE1]">
+            Trainer Bag
+          </h3>
+          <span className="text-xs text-[#6D5848] dark:text-[#A89786] font-mono tabular-nums">
+            {items.length} jenis · {totalUnits} total
+          </span>
           {trainer.trainerPaths && (
-            <p className="text-xs text-[#92400E] font-medium mt-0.5 truncate max-w-full">
-              {trainer.trainerPaths}
-            </p>
+            <span className="text-xs text-[#92400E] dark:text-amber-300 font-medium break-words">
+              · {trainer.trainerPaths}
+            </span>
           )}
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
           {isSheetEditing || editingMoney ? (
-            <div className="gba-well flex items-center gap-1 px-2.5 min-h-[40px] sm:min-h-[34px]">
-              <Coins className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
-              <span className="font-mono text-xs font-bold text-[#B45309]">¥</span>
+            <div className="gba-well flex items-center gap-1 px-2.5 h-9 sm:h-8">
+              <Coins className="w-3.5 h-3.5 text-[#B45309] dark:text-amber-400 shrink-0" />
+              <span className="font-mono text-xs font-bold text-[#B45309] dark:text-amber-400">¥</span>
               <input
                 type="number"
                 min={0}
@@ -325,14 +323,14 @@ export function TrainerBagPanel({
                   })
                 }
                 aria-label="Trainer Money"
-                className="w-20 bg-transparent font-mono tabular-nums text-xs text-[#231B15] focus:outline-none text-right"
+                className="w-24 bg-transparent font-mono tabular-nums text-xs text-[#231B15] dark:text-[#F3ECE1] focus:outline-none text-right"
               />
               {!isSheetEditing && (
                 <button
                   type="button"
                   onClick={() => setEditingMoney(false)}
                   aria-label="Done editing money"
-                  className="p-1 text-[#15803D] hover:text-[#166534] cursor-pointer"
+                  className="p-1 text-[#15803D] dark:text-emerald-400 hover:text-[#166534] dark:hover:text-emerald-300 cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
                 </button>
@@ -343,7 +341,7 @@ export function TrainerBagPanel({
               type="button"
               onClick={() => setEditingMoney(true)}
               title="Tap to edit Pokédollars (¥)"
-              className="gba-btn inline-flex items-center gap-1.5 px-3 min-h-[40px] sm:min-h-[34px] bg-[#FEF3C7] hover:bg-[#FDE68A] border-[#D97706]/50 text-xs font-mono tabular-nums font-bold text-[#92400E] cursor-pointer whitespace-nowrap"
+              className="gba-btn inline-flex items-center gap-1.5 px-3 h-9 sm:h-8 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/50 dark:border-amber-700/60 text-xs font-mono tabular-nums font-bold text-[#92400E] dark:text-amber-300 cursor-pointer whitespace-nowrap"
             >
               <Coins className="w-3.5 h-3.5 shrink-0" />
               <span>¥{trainer.money.toLocaleString()}</span>
@@ -353,9 +351,9 @@ export function TrainerBagPanel({
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
-            className={`gba-btn inline-flex items-center gap-1.5 px-3.5 min-h-[40px] sm:min-h-[34px] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`gba-btn inline-flex items-center gap-1.5 px-3.5 h-9 sm:h-8 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
               showAddForm
-                ? 'bg-[#F4ECE0] hover:bg-[#EAE0D0] text-[#231B15]'
+                ? 'bg-[#F4ECE0] dark:bg-[#26211D] hover:bg-[#EAE0D0] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1]'
                 : 'bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] text-white'
             }`}
           >
@@ -379,35 +377,37 @@ export function TrainerBagPanel({
         <div className="gba-well px-3 py-2.5 space-y-2 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-              <span className="font-mono font-semibold text-[#231B15]">
+              <span className="font-mono font-semibold text-[#231B15] dark:text-[#F3ECE1]">
                 poke5e.app
               </span>
-              <span aria-hidden="true" className="text-[#8C7664]">
+              <span aria-hidden="true" className="text-[#8C7664] dark:text-[#8C7B6B]">
                 ·
               </span>
               <span
                 className={`font-semibold ${
-                  hasWriteSync ? 'text-[#15803D]' : 'text-[#B45309]'
+                  hasWriteSync
+                    ? 'text-[#15803D] dark:text-emerald-400'
+                    : 'text-[#B45309] dark:text-amber-400'
                 }`}
               >
                 {hasWriteSync ? '2-Way Sync' : 'Read-Only'}
               </span>
               {formattedSyncTime && (
                 <>
-                  <span aria-hidden="true" className="text-[#8C7664]">
+                  <span aria-hidden="true" className="text-[#8C7664] dark:text-[#8C7B6B]">
                     ·
                   </span>
-                  <span className="font-mono tabular-nums text-[11px] text-[#6D5848]">
+                  <span className="font-mono tabular-nums text-[11px] text-[#6D5848] dark:text-[#A89786]">
                     Sync {formattedSyncTime}
                   </span>
                 </>
               )}
               {bagSyncStatus === 'error' && bagSyncMessage && (
                 <>
-                  <span aria-hidden="true" className="text-[#8C7664]">
+                  <span aria-hidden="true" className="text-[#8C7664] dark:text-[#8C7B6B]">
                     ·
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[#B91C1C] text-[11px]">
+                  <span className="inline-flex items-center gap-1 text-[#B91C1C] dark:text-red-400 text-[11px]">
                     <AlertCircle className="w-3 h-3 shrink-0" />
                     <span>{bagSyncMessage}</span>
                   </span>
@@ -415,10 +415,10 @@ export function TrainerBagPanel({
               )}
               {bagSyncStatus === 'synced' && bagSyncMessage && (
                 <>
-                  <span aria-hidden="true" className="text-[#8C7664]">
+                  <span aria-hidden="true" className="text-[#8C7664] dark:text-[#8C7B6B]">
                     ·
                   </span>
-                  <span className="text-[#15803D] font-medium text-[11px]">
+                  <span className="text-[#15803D] dark:text-emerald-400 font-medium text-[11px]">
                     {bagSyncMessage}
                   </span>
                 </>
@@ -465,8 +465,8 @@ export function TrainerBagPanel({
                 }
                 className={`gba-btn inline-flex items-center gap-1.5 px-2.5 min-h-[38px] sm:min-h-[30px] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
                   hasWriteSync
-                    ? 'bg-emerald-50 text-[#15803D] border-emerald-400 hover:bg-emerald-100'
-                    : 'bg-[#FEF3C7] text-[#92400E] border-[#D97706]/50 hover:bg-[#FDE68A]'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#15803D] dark:text-emerald-300 border-emerald-400 dark:border-emerald-700/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'
+                    : 'bg-[#FEF3C7] dark:bg-amber-950/60 text-[#92400E] dark:text-amber-300 border-[#D97706]/50 dark:border-amber-700/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60'
                 }`}
               >
                 <KeyRound className="w-3 h-3" />
@@ -476,12 +476,12 @@ export function TrainerBagPanel({
           </div>
 
           {showWriteKeyDrawer && (
-            <div className="pt-2 border-t border-[#E6DAC8] space-y-2">
+            <div className="pt-2 border-t border-[#E6DAC8] dark:border-[#3E342D] space-y-2">
               {hasWriteSync ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-[#4B3B2E]">
+                  <span className="text-[#4B3B2E] dark:text-[#CFC1B2]">
                     Setiap tambah, ubah jumlah, edit, atau hapus item otomatis disinkronkan ke{' '}
-                    <span className="font-mono font-semibold text-[#15803D]">poke5e.app</span>.
+                    <span className="font-mono font-semibold text-[#15803D] dark:text-emerald-400">poke5e.app</span>.
                   </span>
                   <button
                     type="button"
@@ -489,7 +489,7 @@ export function TrainerBagPanel({
                       disconnectPoke5eAccessKey();
                       setShowWriteKeyDrawer(false);
                     }}
-                    className="gba-btn px-2.5 py-1 text-xs font-medium text-[#B91C1C] bg-rose-50 border-rose-300 hover:bg-rose-100 cursor-pointer whitespace-nowrap shrink-0"
+                    className="gba-btn px-2.5 py-1 text-xs font-medium text-[#B91C1C] dark:text-red-400 bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700/60 hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Putuskan Write Key
                   </button>
@@ -505,7 +505,7 @@ export function TrainerBagPanel({
                     onChange={(e) => setWriteKeyInput(e.target.value)}
                     placeholder="Tempel access_key atau URL edit poke5e.app (?id=...&access_key=...)"
                     aria-label="poke5e.app access key"
-                    className="gba-well bg-[#FFFDF9] flex-1 px-2.5 py-1.5 text-xs font-mono text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+                    className="gba-well bg-[#FFFDF9] dark:bg-[#1E1A17] flex-1 px-2.5 py-1.5 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
                   />
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
@@ -518,7 +518,7 @@ export function TrainerBagPanel({
                     <button
                       type="button"
                       onClick={() => setShowWriteKeyDrawer(false)}
-                      className="gba-btn px-2.5 py-1.5 text-xs text-[#6D5848] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer whitespace-nowrap"
+                      className="gba-btn px-2.5 py-1.5 text-xs text-[#6D5848] dark:text-[#A89786] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer whitespace-nowrap"
                     >
                       Batal
                     </button>
@@ -529,7 +529,9 @@ export function TrainerBagPanel({
               {writeKeyFeedback && (
                 <p
                   className={`text-xs font-medium ${
-                    writeKeyFeedback.ok ? 'text-[#15803D]' : 'text-[#B91C1C]'
+                    writeKeyFeedback.ok
+                      ? 'text-[#15803D] dark:text-emerald-400'
+                      : 'text-[#B91C1C] dark:text-red-400'
                   }`}
                 >
                   {writeKeyFeedback.message}
@@ -540,18 +542,18 @@ export function TrainerBagPanel({
         </div>
       ) : (
         onOpenImport && (
-          <div className="gba-well px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-[#4B3B2E]">
-              Ingin item Bag sinkron dengan{' '}
-              <span className="font-mono font-semibold text-[#B45309]">poke5e.app</span>?
+          <div className="gba-well px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs">
+            <span className="text-[#4B3B2E] dark:text-[#CFC1B2] truncate">
+              Sinkronkan Bag dengan{' '}
+              <span className="font-mono font-semibold text-[#B45309] dark:text-amber-400">poke5e.app</span>
             </span>
             <button
               type="button"
               onClick={onOpenImport}
-              className="gba-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-white bg-[#0369A1] hover:bg-[#075985] border-[#0C4A6E] cursor-pointer whitespace-nowrap shrink-0"
+              className="gba-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white bg-[#0369A1] hover:bg-[#075985] border-[#0C4A6E] cursor-pointer whitespace-nowrap shrink-0"
             >
               <Link2 className="w-3 h-3" />
-              <span>Link poke5e</span>
+              <span>Link</span>
             </button>
           </div>
         )
@@ -561,10 +563,10 @@ export function TrainerBagPanel({
       {showAddForm && (
         <form
           onSubmit={handleCreateItem}
-          className="gba-well p-3 space-y-3 border border-[#CBB59D]"
+          className="gba-well p-3 space-y-3 border border-[#CBB59D] dark:border-[#3E342D]"
         >
           <div className="space-y-1.5">
-            <span className="block text-[11px] font-medium text-[#6D5848]">
+            <span className="block text-[11px] font-medium text-[#6D5848] dark:text-[#A89786]">
               Quick Presets
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -573,7 +575,7 @@ export function TrainerBagPanel({
                   key={preset.name}
                   type="button"
                   onClick={() => handleApplyPreset(preset)}
-                  className="gba-btn px-2 py-1 text-[11px] text-[#231B15] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer whitespace-nowrap"
+                  className="gba-btn px-2 py-1 text-[11px] text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer whitespace-nowrap"
                 >
                   + {preset.name}
                 </button>
@@ -581,9 +583,9 @@ export function TrainerBagPanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-            <div className="sm:col-span-5">
-              <label className="block text-xs text-[#4B3B2E] font-medium mb-1">Item Name</label>
+          <div className="space-y-2.5">
+            <div>
+              <label className="block text-xs text-[#4B3B2E] dark:text-[#CFC1B2] font-medium mb-1">Item Name</label>
               <input
                 type="text"
                 required
@@ -593,42 +595,48 @@ export function TrainerBagPanel({
                   setNewCatalogItemId(undefined);
                 }}
                 placeholder="e.g. Hyper Potion, Rare Candy"
-                className="gba-well bg-[#FFFDF9] w-full px-2.5 py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+                className="gba-well bg-[#FFFDF9] dark:bg-[#1E1A17] w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
               />
             </div>
 
-            <div className="sm:col-span-4">
-              <label className="block text-xs text-[#4B3B2E] font-medium mb-1">Pocket</label>
-              <select
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value as TrainerItemCategory)}
-                className="gba-well bg-[#FFFDF9] w-full px-2.5 py-1.5 text-xs text-[#231B15] focus:outline-none"
-              >
-                {TRAINER_ITEM_CATEGORIES.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs text-[#4B3B2E] dark:text-[#CFC1B2] font-medium mb-1">Pocket</label>
+                <select
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value as TrainerItemCategory)}
+                  className="gba-well bg-[#FFFDF9] dark:bg-[#1E1A17] w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] focus:outline-none"
+                >
+                  {TRAINER_ITEM_CATEGORIES.map((cat) => (
+                    <option
+                      key={cat.id}
+                      value={cat.id}
+                      className="bg-[#FFFDF9] dark:bg-[#1E1A17] text-[#231B15] dark:text-[#F3ECE1]"
+                    >
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            <div className="sm:col-span-3">
-              <label className="block text-xs text-[#4B3B2E] font-medium mb-1">Quantity</label>
-              <input
-                type="number"
-                min={0}
-                value={newQty}
-                onChange={(e) =>
-                  setNewQty(Math.max(0, parseInt(e.target.value || '0', 10) || 0))
-                }
-                className="gba-well bg-[#FFFDF9] w-full px-2.5 py-1.5 text-xs font-mono tabular-nums text-[#231B15] focus:outline-none"
-              />
+              <div>
+                <label className="block text-xs text-[#4B3B2E] dark:text-[#CFC1B2] font-medium mb-1">Quantity</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={newQty}
+                  onChange={(e) =>
+                    setNewQty(Math.max(0, parseInt(e.target.value || '0', 10) || 0))
+                  }
+                  className="gba-well bg-[#FFFDF9] dark:bg-[#1E1A17] w-full px-2.5 py-1.5 text-xs font-mono tabular-nums text-[#231B15] dark:text-[#F3ECE1] focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 
           {catalogSuggestions.length > 0 && (
             <div className="space-y-1">
-              <span className="block text-[11px] text-[#6D5848]">
+              <span className="block text-[11px] text-[#6D5848] dark:text-[#A89786]">
                 Item resmi poke5e.app:
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -640,7 +648,7 @@ export function TrainerBagPanel({
                     className={`gba-btn px-2 py-1 text-[11px] cursor-pointer whitespace-nowrap ${
                       newCatalogItemId === ci.id
                         ? 'bg-[#15803D] text-white border-[#14532D]'
-                        : 'bg-[#FFFDF9] text-[#0369A1] hover:bg-sky-50'
+                        : 'bg-[#FFFDF9] dark:bg-[#1E1A17] text-[#0369A1] dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-[#322B26]'
                     }`}
                   >
                     {ci.name}
@@ -652,7 +660,7 @@ export function TrainerBagPanel({
 
           <div className="flex flex-col sm:flex-row sm:items-end gap-2.5">
             <div className="flex-1">
-              <label className="block text-xs text-[#4B3B2E] font-medium mb-1">
+              <label className="block text-xs text-[#4B3B2E] dark:text-[#CFC1B2] font-medium mb-1">
                 Effect / Notes (optional)
               </label>
               <input
@@ -660,7 +668,7 @@ export function TrainerBagPanel({
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder="e.g. Restores 4d4 + 4 HP, or +2 catch bonus"
-                className="gba-well bg-[#FFFDF9] w-full px-2.5 py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+                className="gba-well bg-[#FFFDF9] dark:bg-[#1E1A17] w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
               />
             </div>
             <button
@@ -673,10 +681,10 @@ export function TrainerBagPanel({
         </form>
       )}
 
-      {/* Pocket Filter Tabs + Compact Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
+      {/* Pocket Filter Tabs + Full-Width Search (Vertical Stack) */}
+      <div className="flex flex-col gap-2 min-w-0">
         <div
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-0.5"
+          className="flex flex-wrap items-center gap-1.5"
           role="tablist"
           aria-label="Bag Pockets"
         >
@@ -685,10 +693,10 @@ export function TrainerBagPanel({
             role="tab"
             aria-selected={selectedCategory === 'all'}
             onClick={() => setSelectedCategory('all')}
-            className={`gba-btn px-3 min-h-[38px] sm:min-h-[30px] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`gba-btn px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
               selectedCategory === 'all'
                 ? 'bg-[#C62828] border-[#991B1B] text-white'
-                : 'bg-[#F7F1E4] text-[#6D5848] hover:text-[#231B15] hover:bg-[#EFE5D6]'
+                : 'bg-[#F7F1E4] dark:bg-[#26211D] text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26]'
             }`}
           >
             All <span className="font-mono tabular-nums text-[10px]">({categoryCounts.all})</span>
@@ -704,29 +712,28 @@ export function TrainerBagPanel({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`gba-btn px-3 min-h-[38px] sm:min-h-[30px] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`gba-btn px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'bg-[#C62828] border-[#991B1B] text-white'
-                    : 'bg-[#F7F1E4] text-[#6D5848] hover:text-[#231B15] hover:bg-[#EFE5D6]'
+                    : 'bg-[#F7F1E4] dark:bg-[#26211D] text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26]'
                 }`}
               >
-                <span className="sm:hidden">{cat.shortLabel}</span>
-                <span className="hidden sm:inline">{cat.label}</span>{' '}
+                <span>{cat.label}</span>{' '}
                 <span className="font-mono tabular-nums text-[10px]">({count})</span>
               </button>
             );
           })}
         </div>
 
-        <div className="relative w-full sm:w-44 shrink-0">
-          <Search className="w-3.5 h-3.5 text-[#8C7664] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="relative w-full">
+          <Search className="w-3.5 h-3.5 text-[#8C7664] dark:text-[#8C7B6B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter bag..."
+            placeholder="Filter bag items..."
             aria-label="Filter bag items"
-            className="gba-well w-full pl-8 pr-3 py-2 sm:py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+            className="gba-well w-full pl-8 pr-3 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
           />
         </div>
       </div>
@@ -734,7 +741,7 @@ export function TrainerBagPanel({
       {/* Item List — Clean flat container with hairline dividers */}
       {filteredItems.length === 0 ? (
         <div className="gba-well p-5 text-center space-y-2">
-          <p className="text-xs text-[#6D5848]">
+          <p className="text-xs text-[#6D5848] dark:text-[#A89786]">
             {items.length === 0
               ? 'Trainer Bag is empty. Add Poké Balls, Potions, or gear to track them here.'
               : 'No items match this pocket or search filter.'}
@@ -751,7 +758,7 @@ export function TrainerBagPanel({
           )}
         </div>
       ) : (
-        <div className="rounded-lg border border-[#D5C2AE] bg-[#FFFDF9] divide-y divide-[#E7DAC9] overflow-hidden">
+        <div className="rounded-lg border border-[#D5C2AE] dark:border-[#3E342D] bg-[#FFFDF9] dark:bg-[#1E1A17] divide-y divide-[#E7DAC9] dark:divide-[#362D27] overflow-hidden">
           {filteredItems.map((item) => {
             const isEditingThis = editingItemId === item.id;
 
@@ -759,44 +766,50 @@ export function TrainerBagPanel({
               return (
                 <div
                   key={item.id}
-                  className="p-3 space-y-2 bg-[#FBF7EE]"
+                  className="p-3 space-y-2 bg-[#FBF7EE] dark:bg-[#151210]"
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                    <input
-                      type="text"
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      aria-label="Edit item name"
-                      className="gba-well bg-[#FFFDF9] sm:col-span-5 px-2 py-1 text-xs text-[#231B15] focus:outline-none"
-                    />
-                    <select
-                      value={editCategory}
-                      onChange={(e) =>
-                        setEditCategory(e.target.value as TrainerItemCategory)
-                      }
-                      aria-label="Edit item pocket"
-                      className="gba-well bg-[#FFFDF9] sm:col-span-3 px-2 py-1 text-xs text-[#231B15] focus:outline-none"
-                    >
-                      {TRAINER_ITEM_CATEGORIES.map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.label}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        aria-label="Edit item name"
+                        className="gba-well bg-[#FFFDF9] dark:bg-[#1E1A17] w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] focus:outline-none"
+                      />
+                      <select
+                        value={editCategory}
+                        onChange={(e) =>
+                          setEditCategory(e.target.value as TrainerItemCategory)
+                        }
+                        aria-label="Edit item pocket"
+                        className="gba-well bg-[#FFFDF9] dark:bg-[#1E1A17] w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] focus:outline-none"
+                      >
+                        {TRAINER_ITEM_CATEGORIES.map((cat) => (
+                          <option
+                            key={cat.id}
+                            value={cat.id}
+                            className="bg-[#FFFDF9] dark:bg-[#1E1A17] text-[#231B15] dark:text-[#F3ECE1]"
+                          >
+                            {cat.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <input
                       type="text"
                       value={editDesc}
                       onChange={(e) => setEditDesc(e.target.value)}
                       placeholder="Effect or notes..."
                       aria-label="Edit item description"
-                      className="gba-well bg-[#FFFDF9] sm:col-span-4 px-2 py-1 text-xs text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+                      className="gba-well bg-[#FFFDF9] dark:bg-[#1E1A17] w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
                     />
                   </div>
                   <div className="flex justify-end gap-1.5">
                     <button
                       type="button"
                       onClick={() => setEditingItemId(null)}
-                      className="gba-btn px-2.5 py-1 text-xs text-[#6D5848] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer"
+                      className="gba-btn px-2.5 py-1 text-xs text-[#6D5848] dark:text-[#A89786] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -816,63 +829,65 @@ export function TrainerBagPanel({
             return (
               <div
                 key={item.id}
-                className={`p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 transition-opacity ${
+                className={`p-3 flex flex-col gap-2 transition-opacity ${
                   item.quantity === 0 ? 'opacity-65' : ''
                 }`}
               >
-                {/* Item Icon + Full-Width Title & Description */}
-                <div className="flex items-start gap-2.5 min-w-0 flex-1 w-full">
+                {/* Row 1: Icon + Full Item Title & Category */}
+                <div className="flex items-start gap-2.5 min-w-0 w-full">
                   <div className="mt-0.5 shrink-0">
                     <CategoryIcon category={item.category} itemName={item.name} />
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap">
-                      <span className="text-sm font-semibold text-[#231B15] leading-snug">
-                        {item.name}
+                  <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                    <span className="text-sm font-semibold text-[#231B15] dark:text-[#F3ECE1] leading-snug break-words">
+                      {item.name}
+                    </span>
+                    <span className="text-xs text-[#6D5848] dark:text-[#A89786] whitespace-nowrap">
+                      · {CATEGORY_LABEL_MAP[item.category]}
+                    </span>
+                    {hasWriteSync && typeof item.poke5eId !== 'number' && (
+                      <span className="text-xs font-medium text-[#B45309] dark:text-amber-400 whitespace-nowrap">
+                        · Lokal
                       </span>
-                      <span className="text-xs text-[#6D5848]">
-                        · {CATEGORY_LABEL_MAP[item.category]}
-                      </span>
-                      {hasWriteSync && typeof item.poke5eId !== 'number' && (
-                        <span className="text-xs font-medium text-[#B45309]">
-                          · Lokal
-                        </span>
-                      )}
-                    </div>
-                    {item.description && (
-                      <p className="text-xs sm:text-[13px] text-[#4B3B2E] leading-relaxed mt-1 break-words">
-                        {item.description}
-                      </p>
                     )}
                   </div>
                 </div>
 
-                {/* Quantity Stepper & Actions */}
-                <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t border-[#EFE5D6] sm:border-t-0 shrink-0 w-full sm:w-auto">
+                {/* Row 2: Full-Width Effect / Description */}
+                {item.description && (
+                  <p className="pl-6 text-xs sm:text-[13px] text-[#4B3B2E] dark:text-[#CFC1B2] leading-relaxed break-words">
+                    {item.description}
+                  </p>
+                )}
+
+                {/* Row 3: Quantity Stepper & Actions */}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EFE5D6] dark:border-[#362D27] w-full">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       aria-label={`Decrease ${item.name} quantity`}
                       onClick={() => onAdjustQty(item.id, -1)}
                       disabled={item.quantity <= 0}
-                      className="gba-btn w-10 h-10 sm:w-7 sm:h-7 inline-flex items-center justify-center bg-[#F7F1E4] hover:bg-[#EFE5D6] disabled:opacity-40 text-[#231B15] cursor-pointer"
+                      className="gba-btn w-8 h-8 inline-flex items-center justify-center bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] disabled:opacity-40 text-[#231B15] dark:text-[#F3ECE1] cursor-pointer"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
 
                     <span
-                      className={`font-mono tabular-nums text-sm sm:text-xs font-bold min-w-[28px] text-center ${
-                        item.quantity === 0 ? 'text-[#8C7664]' : 'text-[#231B15]'
+                      className={`font-mono tabular-nums text-xs font-bold min-w-[28px] text-center ${
+                        item.quantity === 0
+                          ? 'text-[#8C7664] dark:text-[#8C7B6B]'
+                          : 'text-[#231B15] dark:text-[#F3ECE1]'
                       }`}
                     >
-                      {item.quantity}
+                      ×{item.quantity}
                     </span>
 
                     <button
                       type="button"
                       aria-label={`Increase ${item.name} quantity`}
                       onClick={() => onAdjustQty(item.id, 1)}
-                      className="gba-btn w-10 h-10 sm:w-7 sm:h-7 inline-flex items-center justify-center bg-[#F7F1E4] hover:bg-[#EFE5D6] text-[#231B15] cursor-pointer"
+                      className="gba-btn w-8 h-8 inline-flex items-center justify-center bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -883,7 +898,7 @@ export function TrainerBagPanel({
                       type="button"
                       aria-label={`Edit ${item.name}`}
                       onClick={() => startEditItem(item)}
-                      className="gba-btn w-10 h-10 sm:w-7 sm:h-7 inline-flex items-center justify-center bg-[#FFFDF9] hover:bg-[#EFE5D6] text-[#6D5848] hover:text-[#231B15] cursor-pointer"
+                      className="gba-btn w-8 h-8 inline-flex items-center justify-center bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
@@ -892,7 +907,7 @@ export function TrainerBagPanel({
                       type="button"
                       aria-label={`Remove ${item.name}`}
                       onClick={() => onRemoveItem(item.id)}
-                      className="gba-btn w-10 h-10 sm:w-7 sm:h-7 inline-flex items-center justify-center bg-[#FFFDF9] hover:bg-rose-50 hover:border-rose-300 text-[#6D5848] hover:text-[#B91C1C] cursor-pointer"
+                      className="gba-btn w-8 h-8 inline-flex items-center justify-center bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:border-rose-300 dark:hover:border-rose-700/60 text-[#6D5848] dark:text-[#A89786] hover:text-[#B91C1C] dark:hover:text-red-400 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

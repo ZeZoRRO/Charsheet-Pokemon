@@ -277,14 +277,14 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#231B15]/45 backdrop-blur-[1px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#231B15]/45 dark:bg-black/65 backdrop-blur-[1px] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="import-modal-title"
     >
       <div className="gba-panel w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] shadow-xl">
         {/* Header */}
-        <div className="px-5 py-3.5 bg-[#B91C1C] border-b border-[#8C1D1D] flex items-center justify-between">
+        <div className="px-5 py-3.5 bg-[#B91C1C] dark:bg-[#7F1D1D] border-b border-[#8C1D1D] dark:border-[#5C1414] flex items-center justify-between">
           <div>
             <h2
               id="import-modal-title"
@@ -300,7 +300,7 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close Import Modal"
-            className="gba-btn p-1.5 bg-[#FFFDF9] hover:bg-[#F4ECE0] border-[#8C1D1D] text-[#231B15] cursor-pointer"
+            className="gba-btn p-1.5 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F4ECE0] dark:hover:bg-[#322B26] border-[#8C1D1D] dark:border-[#5C1414] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -308,12 +308,12 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
 
         {/* Linked Trainer Quick Update Banner */}
         {linkedKey ? (
-          <div className="px-5 py-3 bg-emerald-50 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div className="px-5 py-3 bg-emerald-50 dark:bg-emerald-950/45 border-b border-emerald-200 dark:border-emerald-700/60 flex flex-wrap items-center justify-between gap-2.5 text-xs">
             <div className="min-w-0">
-              <div className="font-semibold text-[#15803D]">
+              <div className="font-semibold text-[#15803D] dark:text-emerald-300">
                 Aktif Terhubung · {party.trainer.name} (Lv.{party.trainer.level})
               </div>
-              <div className="font-mono text-[11px] text-[#4B3B2E] truncate">
+              <div className="font-mono text-[11px] text-[#4B3B2E] dark:text-[#CFC1B2] truncate">
                 ID: {linkedKey}
                 {linkedMeta?.accessKey ? ' · Write Sync Aktif' : ' · Read-Only'}
                 {linkedMeta?.importedAt &&
@@ -342,18 +342,18 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
             </button>
           </div>
         ) : (
-          <div className="px-5 py-3 bg-[#F7F1E4] border-b border-[#D5C2AE] flex items-start gap-2.5 text-xs text-[#4B3B2E]">
-            <Info className="w-4 h-4 text-[#0284C7] shrink-0 mt-0.5" />
+          <div className="px-5 py-3 bg-[#F7F1E4] dark:bg-[#26211D] border-b border-[#D5C2AE] dark:border-[#3E342D] flex items-start gap-2.5 text-xs text-[#4B3B2E] dark:text-[#CFC1B2]">
+            <Info className="w-4 h-4 text-[#0284C7] dark:text-sky-400 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
               Setiap Trainer yang diimpor otomatis tersimpan di{' '}
-              <strong className="text-[#231B15]">History Trainer</strong> agar di sesi berikutnya Anda cukup klik{' '}
-              <strong className="text-[#231B15]">Load</strong> atau <strong className="text-[#231B15]">Update</strong> tanpa perlu import ulang.
+              <strong className="text-[#231B15] dark:text-[#F3ECE1]">History Trainer</strong> agar di sesi berikutnya Anda cukup klik{' '}
+              <strong className="text-[#231B15] dark:text-[#F3ECE1]">Load</strong> atau <strong className="text-[#231B15] dark:text-[#F3ECE1]">Update</strong> tanpa perlu import ulang.
             </p>
           </div>
         )}
 
         {/* Tabs */}
-        <div className="px-5 py-2 bg-[#F4ECE0] border-b border-[#D5C2AE] flex items-center gap-1.5 overflow-x-auto">
+        <div className="px-5 py-2 bg-[#F4ECE0] dark:bg-[#1A1613] border-b border-[#D5C2AE] dark:border-[#3E342D] flex items-center gap-1.5 overflow-x-auto">
           {(
             [
               {
@@ -376,13 +376,13 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
               className={`gba-btn px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                 tab === t.id
                   ? 'bg-[#C62828] border-[#991B1B] text-white'
-                  : 'bg-[#FFFDF9] text-[#6D5848] hover:text-[#231B15] hover:bg-[#EFE5D6]'
+                  : 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26]'
               }`}
             >
               {t.id === 'history' && (
                 <History
                   className={`w-3.5 h-3.5 ${
-                    tab === t.id ? 'text-amber-200' : 'text-[#B45309]'
+                    tab === t.id ? 'text-amber-200' : 'text-[#B45309] dark:text-amber-400'
                   }`}
                 />
               )}
@@ -392,20 +392,20 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
         </div>
 
         {/* Body */}
-        <div className="p-5 overflow-y-auto space-y-4 bg-[#FFFDF9]">
+        <div className="p-5 overflow-y-auto space-y-4 bg-[#FFFDF9] dark:bg-[#1E1A17]">
           {tab === 'history' && (
             <div className="space-y-3">
               {importHistory.length === 0 ? (
                 <div className="gba-well p-6 text-center space-y-2">
-                  <History className="w-7 h-7 text-[#B45309] mx-auto" />
-                  <p className="font-display text-xs font-bold text-[#231B15] uppercase">
+                  <History className="w-7 h-7 text-[#B45309] dark:text-amber-400 mx-auto" />
+                  <p className="font-display text-xs font-bold text-[#231B15] dark:text-[#F3ECE1] uppercase">
                     Belum Ada Trainer Tersimpan
                   </p>
-                  <p className="text-xs text-[#6D5848] max-w-md mx-auto leading-relaxed">
-                    Import Trainer satu kali lewat tab <strong className="text-[#231B15]">Link poke5e</strong>,{' '}
-                    <strong className="text-[#231B15]">File .poke5e</strong>, atau <strong className="text-[#231B15]">Paste JSON</strong>.
+                  <p className="text-xs text-[#6D5848] dark:text-[#A89786] max-w-md mx-auto leading-relaxed">
+                    Import Trainer satu kali lewat tab <strong className="text-[#231B15] dark:text-[#F3ECE1]">Link poke5e</strong>,{' '}
+                    <strong className="text-[#231B15] dark:text-[#F3ECE1]">File .poke5e</strong>, atau <strong className="text-[#231B15] dark:text-[#F3ECE1]">Paste JSON</strong>.
                     Setelah itu Trainer akan otomatis tersimpan di sini agar sesi berikutnya
-                    tinggal tekan <strong className="text-[#231B15]">Update</strong>.
+                    tinggal tekan <strong className="text-[#231B15] dark:text-[#F3ECE1]">Update</strong>.
                   </p>
                   <button
                     type="button"
@@ -418,10 +418,10 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  <p className="text-xs text-[#6D5848]">
+                  <p className="text-xs text-[#6D5848] dark:text-[#A89786]">
                     Pilih Trainer dari sesi sebelumnya untuk langsung dimuat atau tekan{' '}
-                    <strong className="text-[#15803D]">Update</strong> untuk mengambil versi
-                    terbaru dari <code className="font-mono font-semibold text-[#B45309]">poke5e.app</code>:
+                    <strong className="text-[#15803D] dark:text-emerald-400">Update</strong> untuk mengambil versi
+                    terbaru dari <code className="font-mono font-semibold text-[#B45309] dark:text-amber-400">poke5e.app</code>:
                   </p>
 
                   {importHistory.map((profile) => {
@@ -447,16 +447,16 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                         key={profile.id}
                         className={`p-3 rounded-lg border flex flex-wrap items-center justify-between gap-3 ${
                           isCurrentlyLoaded
-                            ? 'bg-emerald-50/75 border-emerald-400'
-                            : 'bg-[#F7F1E4] border-[#D5C2AE]'
+                            ? 'bg-emerald-50/75 dark:bg-emerald-950/35 border-emerald-400 dark:border-emerald-600/60'
+                            : 'bg-[#F7F1E4] dark:bg-[#26211D] border-[#D5C2AE] dark:border-[#3E342D]'
                         }`}
                       >
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-display text-xs font-bold text-[#231B15]">
+                            <span className="font-display text-xs font-bold text-[#231B15] dark:text-[#F3ECE1]">
                               {profile.trainerName}
                             </span>
-                            <span className="font-mono text-[10px] font-bold text-[#92400E]">
+                            <span className="font-mono text-[10px] font-bold text-[#92400E] dark:text-amber-300">
                               Lv.{profile.trainerLevel}
                             </span>
                             {isCurrentlyLoaded && (
@@ -464,17 +464,17 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                                 AKTIF
                               </span>
                             )}
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#FFFDF9] border border-[#D5C2AE] text-[#6D5848] uppercase">
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#FFFDF9] dark:bg-[#1E1A17] border border-[#D5C2AE] dark:border-[#3E342D] text-[#6D5848] dark:text-[#A89786] uppercase">
                               {profile.source}
                             </span>
                           </div>
 
-                          <div className="text-xs text-[#4B3B2E] truncate">
+                          <div className="text-xs text-[#4B3B2E] dark:text-[#CFC1B2] truncate">
                             {profile.trainerClass} · {profile.pokemonCount} Pokémon
                             {profile.pokemonSummary ? ` (${profile.pokemonSummary})` : ''}
                           </div>
 
-                          <div className="font-mono text-[10px] text-[#8C7664] truncate">
+                          <div className="font-mono text-[10px] text-[#8C7664] dark:text-[#8C7B6B] truncate">
                             {hasRemoteLink
                               ? `ID: ${profile.readKey || profile.trainerId} · `
                               : ''}
@@ -488,9 +488,9 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                             onClick={() => handleLoadSavedProfile(profile)}
                             disabled={isLoading}
                             title="Muat sheet tersimpan ini secara instan"
-                            className="gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#231B15] bg-[#FFFDF9] hover:bg-[#EFE5D6] disabled:opacity-50 cursor-pointer"
+                            className="gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] disabled:opacity-50 cursor-pointer"
                           >
-                            <FolderOpen className="w-3.5 h-3.5 text-[#B45309]" />
+                            <FolderOpen className="w-3.5 h-3.5 text-[#B45309] dark:text-amber-400" />
                             <span>Load</span>
                           </button>
 
@@ -517,7 +517,7 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                             disabled={isLoading}
                             title="Hapus dari history tersimpan"
                             aria-label={`Remove ${profile.trainerName} from saved history`}
-                            className="gba-btn p-1.5 bg-[#FFFDF9] hover:bg-rose-50 hover:border-rose-300 text-[#6D5848] hover:text-[#B91C1C] cursor-pointer"
+                            className="gba-btn p-1.5 bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:border-rose-300 dark:hover:border-rose-700/60 text-[#6D5848] dark:text-[#A89786] hover:text-[#B91C1C] dark:hover:text-red-400 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -535,12 +535,12 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
               <div>
                 <label
                   htmlFor="poke5e-link-input"
-                  className="block text-xs font-medium text-[#231B15] mb-1.5"
+                  className="block text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] mb-1.5"
                 >
                   Link Trainer poke5e.app atau Trainer ID
                 </label>
                 <div className="relative">
-                  <Link2 className="w-4 h-4 text-[#8C7664] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Link2 className="w-4 h-4 text-[#8C7664] dark:text-[#8C7B6B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="poke5e-link-input"
                     type="text"
@@ -548,7 +548,7 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                     value={linkInput}
                     onChange={(e) => setLinkInput(e.target.value)}
                     placeholder="https://poke5e.app/trainers?id=...&access_key=..."
-                    className="gba-well w-full pl-9 pr-3 py-2 text-xs font-mono text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+                    className="gba-well w-full pl-9 pr-3 py-2 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
                   />
                 </div>
 
@@ -586,9 +586,9 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                   </button>
                 </div>
 
-                <p className="text-xs text-[#6D5848] mt-2.5 leading-relaxed">
-                  Sertakan parameter <code className="font-mono font-semibold text-[#B45309]">&amp;access_key=...</code>{' '}
-                  dari URL edit poke5e.app jika ingin perubahan <strong className="text-[#231B15]">Trainer Bag</strong>{' '}
+                <p className="text-xs text-[#6D5848] dark:text-[#A89786] mt-2.5 leading-relaxed">
+                  Sertakan parameter <code className="font-mono font-semibold text-[#B45309] dark:text-amber-400">&amp;access_key=...</code>{' '}
+                  dari URL edit poke5e.app jika ingin perubahan <strong className="text-[#231B15] dark:text-[#F3ECE1]">Trainer Bag</strong>{' '}
                   otomatis tersimpan balik ke poke5e.app (2-arah).
                 </p>
               </div>
@@ -597,7 +597,7 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
 
           {tab === 'file' && (
             <div className="space-y-4">
-              <label className="gba-well inline-flex items-center gap-2 px-3 py-2 text-xs text-[#231B15] cursor-pointer">
+              <label className="gba-well inline-flex items-center gap-2 px-3 py-2 text-xs text-[#231B15] dark:text-[#F3ECE1] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={updateModeForFile}
@@ -610,16 +610,16 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                 </span>
               </label>
 
-              <label className="gba-well flex flex-col items-center justify-center gap-2 p-8 cursor-pointer hover:bg-[#EFE5D6] transition-colors">
-                <FileUp className="w-7 h-7 text-[#B45309]" />
-                <span className="text-sm font-semibold text-[#231B15]">
+              <label className="gba-well flex flex-col items-center justify-center gap-2 p-8 cursor-pointer hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] transition-colors">
+                <FileUp className="w-7 h-7 text-[#B45309] dark:text-amber-400" />
+                <span className="text-sm font-semibold text-[#231B15] dark:text-[#F3ECE1]">
                   {isLoading
                     ? 'Membaca file backup...'
                     : updateModeForFile
                       ? 'Pilih file .poke5e / .json untuk Update'
                       : 'Pilih file .poke5e / .json untuk Import'}
                 </span>
-                <span className="text-xs text-[#6D5848]">
+                <span className="text-xs text-[#6D5848] dark:text-[#A89786]">
                   Mengekstrak key Trainer dan menyimpan ke History Trainer Anda
                 </span>
                 <input
@@ -632,14 +632,14 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
 
               {extractedKeys.length > 0 && (
                 <div className="gba-well p-3.5 space-y-2">
-                  <div className="text-xs font-semibold text-[#231B15]">
+                  <div className="text-xs font-semibold text-[#231B15] dark:text-[#F3ECE1]">
                     Extracted poke5e.app Keys ({extractedKeys.length})
                   </div>
                   <div className="space-y-1.5">
                     {extractedKeys.map((entry, idx) => (
                       <div
                         key={idx}
-                        className="text-xs font-mono text-[#231B15] bg-[#FFFDF9] px-2.5 py-1.5 rounded border border-[#D5C2AE] flex flex-wrap items-center justify-between gap-2"
+                        className="text-xs font-mono text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#1E1A17] px-2.5 py-1.5 rounded border border-[#D5C2AE] dark:border-[#3E342D] flex flex-wrap items-center justify-between gap-2"
                       >
                         <div className="flex flex-wrap gap-3">
                           {entry.name && <span>Name: {entry.name}</span>}
@@ -655,7 +655,7 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                               setTab('link');
                               void runLinkFetch(k, updateModeForFile ? 'update' : 'replace');
                             }}
-                            className="text-xs font-sans font-semibold text-[#B45309] hover:text-[#92400E] cursor-pointer"
+                            className="text-xs font-sans font-semibold text-[#B45309] dark:text-amber-400 hover:text-[#92400E] dark:hover:text-amber-300 cursor-pointer"
                           >
                             {updateModeForFile ? 'Update via Link →' : 'Fetch via Link →'}
                           </button>
@@ -670,7 +670,7 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
 
           {tab === 'paste-json' && (
             <div className="space-y-3">
-              <p className="text-xs text-[#6D5848]">
+              <p className="text-xs text-[#6D5848] dark:text-[#A89786]">
                 Tempel JSON Trainer lengkap hasil export dari sheet ini atau dari poke5e.app.
               </p>
               <textarea
@@ -678,7 +678,7 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                 value={jsonText}
                 onChange={(e) => setJsonText(e.target.value)}
                 placeholder='{ "trainer": { "name": "Red", ... }, "pokemon": [ ... ] }'
-                className="gba-well w-full p-3 text-xs font-mono text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+                className="gba-well w-full p-3 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
               />
               <div className="flex flex-wrap justify-end gap-2">
                 <button
@@ -704,7 +704,7 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#4B3B2E] mb-1">
+                  <label className="block text-xs font-medium text-[#4B3B2E] dark:text-[#CFC1B2] mb-1">
                     Trainer Name (optional update)
                   </label>
                   <input
@@ -712,20 +712,20 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
                     value={trainerNameInput}
                     onChange={(e) => setTrainerNameInput(e.target.value)}
                     placeholder="Keep current trainer or enter name"
-                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#4B3B2E] mb-1">
+                <label className="block text-xs font-medium text-[#4B3B2E] dark:text-[#CFC1B2] mb-1">
                   Paste Pokémon Text / Statblock
                 </label>
                 <textarea
                   rows={8}
                   value={statblockText}
                   onChange={(e) => setStatblockText(e.target.value)}
-                  className="gba-well w-full p-3 text-xs font-mono text-[#231B15] focus:outline-none"
+                  className="gba-well w-full p-3 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1] focus:outline-none"
                 />
               </div>
 
@@ -755,14 +755,14 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
             <div
               className={`p-3.5 rounded-lg border flex items-start gap-2.5 text-xs ${
                 status.success
-                  ? 'bg-emerald-50 border-emerald-400 text-[#14532D]'
-                  : 'bg-amber-50 border-amber-400 text-[#78350F]'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-700/70 text-[#14532D] dark:text-emerald-200'
+                  : 'bg-amber-50 dark:bg-amber-950/50 border-amber-400 dark:border-amber-700/70 text-[#78350F] dark:text-amber-200'
               }`}
             >
               {status.success ? (
-                <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#15803D] dark:text-emerald-400 shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-[#B45309] dark:text-amber-400 shrink-0 mt-0.5" />
               )}
               <div className="space-y-1">
                 <p className="font-semibold">{status.message}</p>
@@ -777,11 +777,11 @@ export function ImportPoke5eModal({ onClose }: ImportPoke5eModalProps) {
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-[#D5C2AE] bg-[#F4ECE0] flex justify-end">
+        <div className="px-5 py-3 border-t border-[#D5C2AE] dark:border-[#3E342D] bg-[#F4ECE0] dark:bg-[#1A1613] flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="gba-btn px-4 py-1.5 text-xs font-semibold text-[#231B15] bg-[#FFFDF9] hover:bg-[#EFE5D6] cursor-pointer"
+            className="gba-btn px-4 py-1.5 text-xs font-semibold text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
           >
             Close
           </button>

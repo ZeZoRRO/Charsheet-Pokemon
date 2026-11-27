@@ -22,8 +22,19 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('pokemon5e-theme');
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.dataset.theme = 'dark';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#FBF7EE] text-[#231B15] antialiased selection:bg-[#C62828]/20 selection:text-[#231B15]">
+  <body class="bg-[#FBF7EE] dark:bg-[#151210] text-[#231B15] dark:text-[#F3ECE1] antialiased selection:bg-[#C62828]/20 selection:text-[#231B15] dark:selection:text-[#F3ECE1]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

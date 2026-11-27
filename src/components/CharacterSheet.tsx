@@ -42,9 +42,9 @@ import { CustomModifierControl } from './CustomModifierControl';
 import { MovesPanel } from './MovesPanel';
 import {
   LeagueBadgeIcon,
-  PokeballBackdrop,
   PokeballIcon,
 } from './PokemonAccessories';
+import { RollModeToggle } from './RollModeToggle';
 import { SkillsPanel } from './SkillsPanel';
 import { TrainerBagPanel } from './TrainerBagPanel';
 
@@ -470,7 +470,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
 
   const notesElement = (
     <section className="gba-panel p-3.5 sm:p-4">
-      <label className="block font-display text-xs sm:text-sm font-bold text-[#231B15] mb-2">
+      <label className="block font-display text-xs sm:text-sm font-bold text-[#231B15] dark:text-[#F3ECE1] mb-2">
         {isPokemon ? 'Pokémon Notes & Tactics' : 'Trainer Notes & Tactics'}
       </label>
       <textarea
@@ -481,94 +481,64 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
           else updateTrainer({ notes: e.target.value });
         }}
         placeholder="Track battle tactics, evolution requirements, trainer paths, or session notes..."
-        className="gba-well w-full px-3 py-2.5 text-sm text-[#231B15] placeholder:text-[#8C7664] focus:outline-none"
+        className="gba-well w-full px-3 py-2.5 text-sm text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] focus:outline-none"
       />
     </section>
   );
 
   return (
     <div className="flex-1 min-w-0 w-full flex flex-col min-h-0 overflow-hidden gba-canvas-bg">
-      {/* Frozen Roll Mode, Custom Modifier & Visibility Bar for Mobile & Medium Popover (< xl) */}
-      <div className="xl:hidden shrink-0 z-20 bg-[#F4ECE0]/95 backdrop-blur-sm border-b border-[#D5C2AE] px-3 sm:px-4 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[#CBB59D] bg-[#FFFDF9] shrink-0">
-            {(
-              [
-                { id: 'disadvantage', label: 'Disadv' },
-                { id: 'normal', label: 'Normal' },
-                { id: 'advantage', label: 'Adv' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setRollMode(opt.id)}
-                className={`min-h-[34px] sm:min-h-0 px-2.5 py-1 rounded text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                  rollMode === opt.id
-                    ? opt.id === 'advantage'
-                      ? 'bg-[#15803D] text-white'
-                      : opt.id === 'disadvantage'
-                        ? 'bg-[#B45309] text-white'
-                        : 'bg-[#231B15] text-white'
-                    : 'text-[#6D5848] hover:text-[#231B15]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5 ml-auto shrink-0">
+      {/* Frozen Single-Row Roll Mode, Custom Modifier & Visibility Bar (< xl) */}
+      <div className="xl:hidden shrink-0 z-20 bg-[#F4ECE0]/95 dark:bg-[#1A1613]/95 backdrop-blur-sm border-b border-[#D5C2AE] dark:border-[#3E342D] px-2.5 sm:px-4 py-1.5">
+        <div className="flex items-center justify-between gap-1.5 flex-nowrap overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
+            <RollModeToggle value={rollMode} onChange={setRollMode} size="sm" />
             <CustomModifierControl
               value={customRollModifier}
               onChange={setCustomRollModifier}
               compact
             />
-
-            <button
-              type="button"
-              onClick={() =>
-                setRollVisibility(rollVisibility === 'visible' ? 'hidden' : 'visible')
-              }
-              className={`gba-btn min-h-[34px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
-                rollVisibility === 'hidden'
-                  ? 'bg-[#6B21A8] border-[#581C87] text-white'
-                  : 'bg-[#FFFDF9] text-[#231B15] hover:bg-[#F5EFE2]'
-              }`}
-              title="Toggle Visible vs Hidden (GM + Roller only)"
-            >
-              {rollVisibility === 'hidden' ? (
-                <>
-                  <EyeOff className="w-3.5 h-3.5" />
-                  <span>GM Only</span>
-                </>
-              ) : (
-                <>
-                  <Eye className="w-3.5 h-3.5 text-[#6D5848]" />
-                  <span>All &amp; GM</span>
-                </>
-              )}
-            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              setRollVisibility(rollVisibility === 'visible' ? 'hidden' : 'visible')
+            }
+            className={`gba-btn h-8 sm:h-7 inline-flex items-center gap-1 px-2 text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
+              rollVisibility === 'hidden'
+                ? 'bg-[#6B21A8] border-[#581C87] text-white'
+                : 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#231B15] dark:text-[#F3ECE1] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26]'
+            }`}
+            title="Toggle Visible vs Hidden (GM + Roller only)"
+          >
+            {rollVisibility === 'hidden' ? (
+              <>
+                <EyeOff className="w-3.5 h-3.5" />
+                <span>GM</span>
+              </>
+            ) : (
+              <>
+                <Eye className="w-3.5 h-3.5 text-[#6D5848] dark:text-[#A89786]" />
+                <span>All</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
-      <main className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6 pb-20 lg:pb-6 space-y-3.5 sm:space-y-4">
+      <main className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-5 pb-20 lg:pb-6 space-y-3">
 
       {/* Character Summary Hero Card */}
       <section
         style={{
-          backgroundImage: `linear-gradient(125deg, ${primaryTypeHex}12 0%, ${secondaryTypeHex}08 48%, #FFFDF9 100%)`,
+          backgroundImage: `linear-gradient(125deg, ${primaryTypeHex}16 0%, ${secondaryTypeHex}0C 48%, var(--surface-card) 100%)`,
           borderColor: `${primaryTypeHex}66`,
         }}
-        className="gba-panel relative overflow-hidden p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4"
+        className="gba-panel p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4"
       >
-        <div className="absolute -right-4 -bottom-6 pointer-events-none opacity-45">
-          <PokeballBackdrop colorHex={primaryTypeHex} />
-        </div>
-
-        <div className="flex items-start gap-3 min-w-0 relative z-10">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg border border-[#CBB59D] bg-[#F7F1E4] shrink-0 overflow-hidden flex items-center justify-center">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg border border-[#CBB59D] dark:border-[#3E342D] bg-[#F7F1E4] dark:bg-[#26211D] shrink-0 overflow-hidden flex items-center justify-center">
             {showPortraitImg && portraitUrl ? (
               <img
                 src={portraitUrl}
@@ -580,7 +550,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
             ) : isPokemon ? (
               <PokeballIcon variant="poke" className="w-6 h-6" />
             ) : (
-              <User className="w-6 h-6 text-[#B91C1C]" />
+              <User className="w-6 h-6 text-[#B91C1C] dark:text-red-400" />
             )}
           </div>
 
@@ -595,7 +565,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                       ? updatePokemon(activeChar.id, { name: e.target.value })
                       : updateTrainer({ name: e.target.value })
                   }
-                  className="gba-well font-display text-base sm:text-lg font-bold px-2.5 py-1 text-[#231B15] w-full sm:w-auto"
+                  className="gba-well font-display text-base sm:text-lg font-bold px-2.5 py-1 text-[#231B15] dark:text-[#F3ECE1] w-full sm:w-auto"
                   aria-label="Character Name"
                 />
                 {isPokemon && (
@@ -606,21 +576,21 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                       updatePokemon(activeChar.id, { species: e.target.value })
                     }
                     placeholder="Species"
-                    className="gba-well text-sm px-2.5 py-1.5 text-[#231B15] w-full sm:w-auto"
+                    className="gba-well text-sm px-2.5 py-1.5 text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] w-full sm:w-auto"
                     aria-label="Pokémon Species"
                   />
                 )}
               </div>
             ) : (
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#231B15]">
+                <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#231B15] dark:text-[#F3ECE1]">
                   {activeChar.name}
                 </h1>
                 {isPokemon && (
                   <span className="text-xs font-bold">
                     {activeChar.types.map((t, idx) => (
                       <span key={t}>
-                        {idx > 0 && <span className="text-[#8C7664]"> / </span>}
+                        {idx > 0 && <span className="text-[#8C7664] dark:text-[#8C7B6B]"> / </span>}
                         <span className={TYPE_STYLES[t].text}>{t}</span>
                       </span>
                     ))}
@@ -637,13 +607,13 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
             )}
 
             {isPokemon ? (
-              <p className="text-xs sm:text-sm text-[#6D5848] leading-snug">
+              <p className="text-xs sm:text-sm text-[#6D5848] dark:text-[#A89786] leading-snug">
                 {activeChar.species} · Lv.{activeChar.level} · SR {activeChar.sr} ·{' '}
                 {activeChar.nature} Nature · Ability: {activeChar.ability}
                 {activeChar.heldItem ? ` · Held: ${activeChar.heldItem}` : ''}
               </p>
             ) : (
-              <p className="text-xs sm:text-sm text-[#6D5848] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+              <p className="text-xs sm:text-sm text-[#6D5848] dark:text-[#A89786] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
                 <span>
                   {activeChar.trainerClass} · Lv.{activeChar.level}
                 </span>
@@ -660,7 +630,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
           <button
             type="button"
             onClick={handleRollInitiative}
-            className="gba-btn min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-[#92400E] bg-[#FEF3C7] hover:bg-[#FDE68A] border-[#D97706]/60 cursor-pointer whitespace-nowrap"
+            className="gba-btn min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-[#92400E] dark:text-amber-300 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/60 dark:border-amber-700/60 cursor-pointer whitespace-nowrap"
           >
             <Dices className="w-3.5 h-3.5" />
             <span>Initiative</span>
@@ -674,7 +644,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
               type="button"
               onClick={resetTrainerToBlank}
               title="Clear Trainer sheet to blank level 1 defaults"
-              className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium text-[#231B15] bg-[#FFFDF9] hover:bg-[#F5EFE2] cursor-pointer whitespace-nowrap"
+              className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Blank</span>
@@ -687,7 +657,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
             className={`gba-btn min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap ${
               isEditing
                 ? 'bg-[#15803D] hover:bg-[#166534] border-[#14532D] text-white'
-                : 'bg-[#FFFDF9] hover:bg-[#F5EFE2] text-[#231B15]'
+                : 'bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1]'
             }`}
           >
             {isEditing ? (
@@ -697,7 +667,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
               </>
             ) : (
               <>
-                <Edit3 className="w-3.5 h-3.5 text-[#6D5848]" />
+                <Edit3 className="w-3.5 h-3.5 text-[#6D5848] dark:text-[#A89786]" />
                 <span>Edit Sheet</span>
               </>
             )}
@@ -712,7 +682,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
             <>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Level</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Level</label>
                   <input
                     type="number"
                     min={1}
@@ -723,62 +693,66 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                         level: Math.max(1, Math.min(20, parseInt(e.target.value || '1', 10))),
                       })
                     }
-                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">SR</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">SR</label>
                   <input
                     type="text"
                     value={activeChar.sr}
                     onChange={(e) => updatePokemon(activeChar.id, { sr: e.target.value })}
-                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Nature</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Nature</label>
                   <input
                     type="text"
                     value={activeChar.nature}
                     onChange={(e) =>
                       updatePokemon(activeChar.id, { nature: e.target.value })
                     }
-                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Ability</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Ability</label>
                   <input
                     type="text"
                     value={activeChar.ability}
                     onChange={(e) =>
                       updatePokemon(activeChar.id, { ability: e.target.value })
                     }
-                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Held Item</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Held Item</label>
                   <input
                     type="text"
                     value={activeChar.heldItem}
                     onChange={(e) =>
                       updatePokemon(activeChar.id, { heldItem: e.target.value })
                     }
-                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Status</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Status</label>
                   <select
                     value={currentStatusId}
                     onChange={(e) =>
                       updatePokemon(activeChar.id, { statusCondition: e.target.value })
                     }
-                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1]"
                   >
                     {STATUS_CONDITIONS.map((st) => (
-                      <option key={st.id} value={st.id}>
+                      <option
+                        key={st.id}
+                        value={st.id}
+                        className="bg-[#FFFDF9] dark:bg-[#1E1A17] text-[#231B15] dark:text-[#F3ECE1]"
+                      >
                         {st.id === 'Healthy' ? 'Healthy (None)' : `${st.label} (${st.shortCode})`}
                       </option>
                     ))}
@@ -789,7 +763,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
               {/* STAB Rule Mode & Custom Bonuses (poke5e.app settings) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">
                     STAB Formula (poke5e.app)
                   </label>
                   <select
@@ -799,15 +773,30 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                         stabMode: e.target.value as StabMode,
                       })
                     }
-                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1]"
                   >
-                    <option value="proficiency">Proficiency Bonus (poke5e.app Default)</option>
-                    <option value="move-power">Move Power Modifier</option>
-                    <option value="legacy-level">Legacy Level Table (Lv+1)/4</option>
+                    <option
+                      value="proficiency"
+                      className="bg-[#FFFDF9] dark:bg-[#1E1A17] text-[#231B15] dark:text-[#F3ECE1]"
+                    >
+                      Proficiency Bonus (poke5e.app Default)
+                    </option>
+                    <option
+                      value="move-power"
+                      className="bg-[#FFFDF9] dark:bg-[#1E1A17] text-[#231B15] dark:text-[#F3ECE1]"
+                    >
+                      Move Power Modifier
+                    </option>
+                    <option
+                      value="legacy-level"
+                      className="bg-[#FFFDF9] dark:bg-[#1E1A17] text-[#231B15] dark:text-[#F3ECE1]"
+                    >
+                      Legacy Level Table (Lv+1)/4
+                    </option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">
                     STAB Flat Bonus
                   </label>
                   <input
@@ -819,11 +808,11 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                         stabFlatBonus: val !== 0 ? val : undefined,
                       });
                     }}
-                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">
                     Proficiency Override (kosong = auto)
                   </label>
                   <input
@@ -836,13 +825,13 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                         proficiencyOverride: raw === '' ? undefined : parseInt(raw, 10) || 0,
                       });
                     }}
-                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-[#6D5848] mb-1.5">
+                <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1.5">
                   Types (select 1 or 2)
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -857,7 +846,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                         className={`px-2.5 py-1 font-mono text-[11px] font-bold uppercase rounded border cursor-pointer ${
                           selected
                             ? `${st.bg} ${st.text} ${st.border}`
-                            : 'bg-[#FFFDF9] border-[#D5C2AE] text-[#6D5848] hover:text-[#231B15]'
+                            : 'bg-[#FFFDF9] dark:bg-[#26211D] border-[#D5C2AE] dark:border-[#3E342D] text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
                         }`}
                       >
                         {t}
@@ -868,7 +857,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
               </div>
 
               <div>
-                <label className="block text-xs text-[#6D5848] mb-1">
+                <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">
                   Ability Description
                 </label>
                 <input
@@ -877,12 +866,12 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                   onChange={(e) =>
                     updatePokemon(activeChar.id, { abilityDescription: e.target.value })
                   }
-                  className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15]"
+                  className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-[#6D5848] mb-1">
+                <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">
                   Portrait URL (opsional — otomatis dari poke5e.app jika tersedia)
                 </label>
                 <input
@@ -894,7 +883,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                     })
                   }
                   placeholder="https://poke5e.app/assets/pokemon/..."
-                  className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664]"
+                  className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B]"
                 />
               </div>
             </>
@@ -902,7 +891,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
             <>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Level</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Level</label>
                   <input
                     type="number"
                     min={1}
@@ -913,29 +902,29 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                         level: Math.max(1, Math.min(20, parseInt(e.target.value || '1', 10))),
                       })
                     }
-                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Class</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Class</label>
                   <input
                     type="text"
                     value={activeChar.trainerClass}
                     onChange={(e) => updateTrainer({ trainerClass: e.target.value })}
-                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Origin</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Origin</label>
                   <input
                     type="text"
                     value={activeChar.origin}
                     onChange={(e) => updateTrainer({ origin: e.target.value })}
-                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Badges</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Badges</label>
                   <input
                     type="number"
                     min={0}
@@ -943,11 +932,11 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                     onChange={(e) =>
                       updateTrainer({ badges: Math.max(0, parseInt(e.target.value || '0', 10)) })
                     }
-                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Money (¥)</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Money (¥)</label>
                   <input
                     type="number"
                     min={0}
@@ -955,22 +944,22 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                     onChange={(e) =>
                       updateTrainer({ money: Math.max(0, parseInt(e.target.value || '0', 10)) })
                     }
-                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs font-mono text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#6D5848] mb-1">Paths / Specs</label>
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">Paths / Specs</label>
                   <input
                     type="text"
                     value={activeChar.trainerPaths}
                     onChange={(e) => updateTrainer({ trainerPaths: e.target.value })}
-                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15]"
+                    className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-[#6D5848] mb-1">
+                <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">
                   Portrait URL (otomatis terisi dari avatar sheet poke5e.app)
                 </label>
                 <input
@@ -980,7 +969,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                     updateTrainer({ avatarUrl: e.target.value.trim() || undefined })
                   }
                   placeholder="https://..."
-                  className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] placeholder:text-[#8C7664]"
+                  className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B]"
                 />
               </div>
             </>
@@ -990,12 +979,12 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
 
       {/* Pokémon Status Condition Quick Tracker */}
       {isPokemon && (
-        <section className="gba-panel px-3 py-2.5 sm:px-4 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-display text-[11px] font-bold uppercase tracking-wider text-[#6D5848] shrink-0">
-              Status Condition
+        <section className="gba-panel px-3 py-2 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="text-xs font-semibold text-[#6D5848] dark:text-[#A89786] shrink-0">
+              Status
             </span>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               {STATUS_CONDITIONS.map((cond) => {
                 const isSelected = currentStatusId === cond.id;
                 return (
@@ -1010,10 +999,10 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                     }
                     title={cond.ruleSummary}
                     aria-pressed={isSelected}
-                    className={`min-h-[34px] sm:min-h-0 px-2 py-1 rounded border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-2 py-0.5 rounded border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       isSelected
                         ? `${cond.solidBg} ${cond.solidText} border-black/20`
-                        : 'bg-[#FFFDF9] border-[#D5C2AE] text-[#4B3B2E] hover:bg-[#F7F1E4]'
+                        : 'bg-[#FFFDF9] dark:bg-[#26211D] border-[#D5C2AE] dark:border-[#3E342D] text-[#4B3B2E] dark:text-[#CFC1B2] hover:bg-[#F7F1E4] dark:hover:bg-[#322B26]'
                     }`}
                   >
                     <span className="font-mono text-[10px] font-bold">
@@ -1049,7 +1038,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                 <button
                   type="button"
                   onClick={() => adjustHp(activeChar.id, -profBonus)}
-                  className="gba-btn px-2.5 py-1 text-[11px] font-semibold bg-[#FFFDF9] hover:bg-[#F7F1E4] text-[#231B15] cursor-pointer whitespace-nowrap shrink-0"
+                  className="gba-btn px-2.5 py-1 text-[11px] font-semibold bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F7F1E4] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Apply -{profBonus} HP
                 </button>
@@ -1058,28 +1047,30 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
           )}
 
           {obrState.isAvailable && (
-            <div className="pt-2 border-t border-[#E6DAC8] space-y-1.5">
+            <div className="pt-2 border-t border-[#E6DAC8] dark:border-[#3E342D] space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0 text-xs">
                   <Link2
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      activeChar.linkedTokenId ? 'text-[#0284C7]' : 'text-[#8C7664]'
+                      activeChar.linkedTokenId
+                        ? 'text-[#0284C7] dark:text-sky-400'
+                        : 'text-[#8C7664] dark:text-[#8C7B6B]'
                     }`}
                   />
                   {activeChar.linkedTokenId ? (
-                    <span className="text-[#4B3B2E] truncate">
+                    <span className="text-[#4B3B2E] dark:text-[#CFC1B2] truncate">
                       Token:{' '}
-                      <strong className="text-[#231B15] font-semibold">
+                      <strong className="text-[#231B15] dark:text-[#F3ECE1] font-semibold">
                         {activeChar.linkedTokenName || 'Map Token'}
                       </strong>
                       {tokenInScene === false && (
-                        <span className="ml-1.5 text-[#B45309]">
+                        <span className="ml-1.5 text-[#B45309] dark:text-amber-400">
                           (tidak ditemukan di scene ini)
                         </span>
                       )}
                     </span>
                   ) : (
-                    <span className="text-[#6D5848] truncate">
+                    <span className="text-[#6D5848] dark:text-[#A89786] truncate">
                       {selectionState.status === 'ready' && selectionState.tokenName
                         ? `Terpilih di peta: ${selectionState.tokenName}`
                         : selectionState.status === 'multiple'
@@ -1110,7 +1101,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                         onClick={() => void handleRefreshMapToken()}
                         disabled={isSyncingToken}
                         title="Sinkronkan ulang HP, AC & Status ke token peta"
-                        className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-[#FFFDF9] hover:bg-[#F5EFE2] text-[#231B15] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+                        className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
                       >
                         <RefreshCw
                           className={`w-3.5 h-3.5 ${isSyncingToken ? 'animate-spin' : ''}`}
@@ -1121,7 +1112,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                         type="button"
                         onClick={() => unlinkPokemonToken(activeChar.id)}
                         title="Lepas link token dari Pokémon ini"
-                        className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-[#FFFDF9] hover:bg-rose-50 border-rose-300 text-[#B91C1C] cursor-pointer whitespace-nowrap shrink-0"
+                        className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 border-rose-300 dark:border-rose-700/60 text-[#B91C1C] dark:text-red-400 cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Unlink className="w-3.5 h-3.5" />
                         <span>Unlink</span>
@@ -1141,7 +1132,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
               </div>
 
               {tokenNotice && (
-                <p className="text-xs text-[#B45309] leading-snug">{tokenNotice}</p>
+                <p className="text-xs text-[#B45309] dark:text-amber-400 leading-snug">{tokenNotice}</p>
               )}
             </div>
           )}
@@ -1149,12 +1140,12 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
       )}
 
       {/* Combat Vitals Strip */}
-      <section className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3">
+      <section className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
         {/* Hit Points */}
-        <div className="col-span-3 md:col-span-2 gba-panel p-3 sm:p-3.5 flex flex-col justify-between gap-2.5">
+        <div className="col-span-3 md:col-span-2 gba-panel p-2.5 sm:p-3 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6D5848]">
-              <Heart className="w-3.5 h-3.5 text-[#C62828]" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6D5848] dark:text-[#A89786]">
+              <Heart className="w-3.5 h-3.5 text-[#C62828] dark:text-red-400" />
               Hit Points
             </span>
             {isEditing ? (
@@ -1167,9 +1158,9 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                     if (isPokemon) updatePokemon(activeChar.id, { hpCurrent: val });
                     else updateTrainer({ hpCurrent: val });
                   }}
-                  className="gba-well w-14 px-1.5 py-0.5 text-right text-[#231B15]"
+                  className="gba-well w-14 px-1.5 py-0.5 text-right text-[#231B15] dark:text-[#F3ECE1]"
                 />
-                <span className="text-[#8C7664]">/</span>
+                <span className="text-[#8C7664] dark:text-[#8C7B6B]">/</span>
                 <input
                   type="number"
                   value={activeChar.hpMax}
@@ -1178,13 +1169,13 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                     if (isPokemon) updatePokemon(activeChar.id, { hpMax: val });
                     else updateTrainer({ hpMax: val });
                   }}
-                  className="gba-well w-14 px-1.5 py-0.5 text-right text-[#231B15]"
+                  className="gba-well w-14 px-1.5 py-0.5 text-right text-[#231B15] dark:text-[#F3ECE1]"
                 />
               </div>
             ) : (
-              <span className="font-mono tabular-nums text-base font-bold text-[#231B15]">
+              <span className="font-mono tabular-nums text-base font-bold text-[#231B15] dark:text-[#F3ECE1]">
                 {activeChar.hpCurrent}{' '}
-                <span className="text-xs font-normal text-[#6D5848]">
+                <span className="text-xs font-normal text-[#6D5848] dark:text-[#A89786]">
                   / {activeChar.hpMax}
                 </span>
               </span>
@@ -1192,10 +1183,10 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-bold text-[#6D5848] leading-none">
+            <span className="font-mono text-[11px] font-bold text-[#6D5848] dark:text-[#A89786] leading-none">
               HP
             </span>
-            <div className="flex-1 h-2.5 rounded-full bg-[#E7DAC9] overflow-hidden">
+            <div className="flex-1 h-2.5 rounded-full bg-[#E7DAC9] dark:bg-[#362D27] overflow-hidden">
               <div
                 className={`h-full rounded-full ${hpBarColor} transition-all duration-150`}
                 style={{ width: `${hpPct}%` }}
@@ -1207,7 +1198,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
             <button
               type="button"
               onClick={() => applyCustomHpDelta(-1)}
-              className="gba-btn min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#B91C1C] bg-[#FFFDF9] hover:bg-rose-50 border-[#C62828]/60 cursor-pointer"
+              className="gba-btn min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#B91C1C] dark:text-red-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 border-[#C62828]/60 dark:border-red-500/60 cursor-pointer"
             >
               Damage
             </button>
@@ -1217,12 +1208,12 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
               value={hpDeltaInput}
               onChange={(e) => setHpDeltaInput(e.target.value)}
               aria-label="HP Adjustment Amount"
-              className="gba-well min-h-[40px] sm:min-h-0 w-16 px-2 py-1.5 sm:py-1 text-center font-mono font-bold text-xs text-[#231B15]"
+              className="gba-well min-h-[40px] sm:min-h-0 w-16 px-2 py-1.5 sm:py-1 text-center font-mono font-bold text-xs text-[#231B15] dark:text-[#F3ECE1]"
             />
             <button
               type="button"
               onClick={() => applyCustomHpDelta(1)}
-              className="gba-btn min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#15803D] bg-[#FFFDF9] hover:bg-emerald-50 border-[#16A34A]/60 cursor-pointer"
+              className="gba-btn min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#15803D] dark:text-emerald-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border-[#16A34A]/60 dark:border-emerald-500/60 cursor-pointer"
             >
               Heal
             </button>
@@ -1231,8 +1222,8 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
 
         {/* Armor Class */}
         <div className="col-span-1 gba-panel p-2.5 sm:p-3.5 flex flex-col justify-between">
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#6D5848]">
-            <Shield className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#6D5848] dark:text-[#A89786]">
+            <Shield className="w-3.5 h-3.5 text-[#0284C7] dark:text-sky-400 shrink-0" />
             <span>AC</span>
           </span>
           {isEditing ? (
@@ -1244,10 +1235,10 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                 if (isPokemon) updatePokemon(activeChar.id, { ac });
                 else updateTrainer({ ac });
               }}
-              className="gba-well w-full sm:w-20 mt-2 px-2 py-1 font-mono text-base font-bold text-[#231B15]"
+              className="gba-well w-full sm:w-20 mt-2 px-2 py-1 font-mono text-base font-bold text-[#231B15] dark:text-[#F3ECE1]"
             />
           ) : (
-            <span className="font-mono tabular-nums text-xl font-bold text-[#231B15] mt-1">
+            <span className="font-mono tabular-nums text-xl font-bold text-[#231B15] dark:text-[#F3ECE1] mt-1">
               {activeChar.ac}
             </span>
           )}
@@ -1255,7 +1246,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
 
         {/* Speed */}
         <div className="col-span-1 gba-panel p-2.5 sm:p-3.5 flex flex-col justify-between">
-          <span className="text-xs font-semibold text-[#6D5848]">Speed</span>
+          <span className="text-xs font-semibold text-[#6D5848] dark:text-[#A89786]">Speed</span>
           {isEditing ? (
             <input
               type="number"
@@ -1265,28 +1256,28 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                 if (isPokemon) updatePokemon(activeChar.id, { speed });
                 else updateTrainer({ speed });
               }}
-              className="gba-well w-full sm:w-20 mt-2 px-2 py-1 font-mono text-base font-bold text-[#231B15]"
+              className="gba-well w-full sm:w-20 mt-2 px-2 py-1 font-mono text-base font-bold text-[#231B15] dark:text-[#F3ECE1]"
             />
           ) : (
-            <span className="font-mono tabular-nums text-xl font-bold text-[#231B15] mt-1">
+            <span className="font-mono tabular-nums text-xl font-bold text-[#231B15] dark:text-[#F3ECE1] mt-1">
               {activeChar.speed}{' '}
-              <span className="font-sans text-xs font-normal text-[#6D5848]">ft</span>
+              <span className="font-sans text-xs font-normal text-[#6D5848] dark:text-[#A89786]">ft</span>
             </span>
           )}
         </div>
 
         {/* Proficiency & STAB */}
         <div className="col-span-1 md:col-span-4 lg:col-span-1 gba-panel p-2.5 sm:p-3.5 flex flex-col justify-between">
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#6D5848]">
-            <Zap className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#6D5848] dark:text-[#A89786]">
+            <Zap className="w-3.5 h-3.5 text-[#B45309] dark:text-amber-400 shrink-0" />
             <span className="truncate">{isPokemon ? 'Prof · STAB' : 'Prof'}</span>
           </span>
           <div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2 mt-1">
-            <span className="font-mono tabular-nums text-xl font-bold text-[#231B15]">
+            <span className="font-mono tabular-nums text-xl font-bold text-[#231B15] dark:text-[#F3ECE1]">
               +{profBonus}
             </span>
             {isPokemon && (
-              <span className="font-mono tabular-nums text-xs font-bold text-[#B45309]">
+              <span className="font-mono tabular-nums text-xs font-bold text-[#B45309] dark:text-amber-400">
                 STAB +{stabValue}
               </span>
             )}
@@ -1296,7 +1287,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
 
       {/* Mobile & Compact Popover Sub-Tabs (< lg) */}
       <div
-        className="lg:hidden grid grid-cols-3 gap-1 p-1 rounded-lg border border-[#D5C2AE] bg-[#F4ECE0]"
+        className="lg:hidden grid grid-cols-3 gap-1 p-1 rounded-lg border border-[#D5C2AE] dark:border-[#3E342D] bg-[#F4ECE0] dark:bg-[#1A1613]"
         role="tablist"
         aria-label="Character Sheet Sections"
       >
@@ -1311,8 +1302,8 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
               onClick={() => setMobileSubTab(tab.id)}
               className={`min-h-[44px] px-2 py-2 rounded-md text-xs font-semibold whitespace-nowrap truncate cursor-pointer transition-colors ${
                 isActive
-                  ? 'bg-[#FFFDF9] text-[#B91C1C] border border-[#CBB59D]'
-                  : 'text-[#6D5848] hover:text-[#231B15]'
+                  ? 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#B91C1C] dark:text-red-400 border border-[#CBB59D] dark:border-[#4A3E36]'
+                  : 'text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
               }`}
             >
               {tab.label}
@@ -1329,10 +1320,10 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
               <>
                 {activeChar.abilityDescription && (
                   <section className="gba-panel px-3.5 py-3">
-                    <div className="font-display text-xs font-bold text-[#9A3412]">
+                    <div className="font-display text-xs font-bold text-[#9A3412] dark:text-amber-400">
                       Ability: {activeChar.ability}
                     </div>
-                    <p className="text-xs sm:text-sm text-[#4B3B2E] mt-1 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#4B3B2E] dark:text-[#CFC1B2] mt-1 leading-relaxed">
                       {activeChar.abilityDescription}
                     </p>
                   </section>
@@ -1366,10 +1357,10 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
       <div className="hidden lg:block space-y-4">
         {isPokemon && activeChar.abilityDescription && (
           <section className="gba-panel px-4 py-3">
-            <div className="font-display text-xs font-bold text-[#9A3412]">
+            <div className="font-display text-xs font-bold text-[#9A3412] dark:text-amber-400">
               Ability: {activeChar.ability}
             </div>
-            <p className="text-sm text-[#4B3B2E] mt-1 leading-relaxed">
+            <p className="text-sm text-[#4B3B2E] dark:text-[#CFC1B2] mt-1 leading-relaxed">
               {activeChar.abilityDescription}
             </p>
           </section>
