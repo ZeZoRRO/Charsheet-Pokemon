@@ -1,5 +1,5 @@
 import { Minus, Plus, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatSignedModifier } from '../utils/pokemon5eRules';
 
 interface CustomModifierControlProps {
@@ -23,11 +23,16 @@ export function CustomModifierControl({
 }: CustomModifierControlProps) {
   const [isFocused, setIsFocused] = useState(false);
   const [draft, setDraft] = useState(String(value));
+  const prevValueRef = useRef(value);
 
   useEffect(() => {
     if (!isFocused) {
       setDraft(String(value));
+    } else if (value === 0 && prevValueRef.current !== 0) {
+      setDraft('0');
+      setIsFocused(false);
     }
+    prevValueRef.current = value;
   }, [value, isFocused]);
 
   const handleStep = (delta: number) => {
@@ -68,7 +73,7 @@ export function CustomModifierControl({
 
   return (
     <div
-      title="Custom d20 Modifier (mis. Helping Hand / Bless) — otomatis reset setelah 1× roll d20"
+      title="Custom Modifier untuk Attack, Damage & semua roll (mis. Helping Hand / Bless) — otomatis reset ke 0 setelah 1× roll"
       className={`inline-flex items-center rounded-lg border bg-[#FFFDF9] dark:bg-[#26211D] p-0.5 shrink-0 transition-colors ${
         isPositive
           ? 'border-[#D97706] dark:border-amber-500'

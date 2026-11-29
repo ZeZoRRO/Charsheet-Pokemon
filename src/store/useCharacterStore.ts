@@ -20,7 +20,6 @@ import {
 } from '../types/pokemon5e';
 import {
   executeRoll,
-  isD20RollCategoryOrFormula,
   RollRequest,
 } from '../utils/diceEngine';
 import {
@@ -1520,9 +1519,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
           diceIntegrationMode,
           party,
         } = get();
-        const shouldApplyCustomMod =
-          customRollModifier !== 0 &&
-          isD20RollCategoryOrFormula(req.category, req.diceExpression);
+        const shouldApplyCustomMod = customRollModifier !== 0;
 
         const rawEntry = executeRoll({
           ...req,
@@ -1561,12 +1558,13 @@ export const useCharacterStore = create<CharacterStoreState>()(
           }
         }
 
+        const didConsumeCustomMod = shouldApplyCustomMod && entry.diceRolls.length > 0;
         const now = new Date().toISOString();
         set((state) => {
           const initiativePatch = upsertInitiativeFromRoll(state, entry);
           return {
             rollLog: [entry, ...state.rollLog].slice(0, 120),
-            ...(shouldApplyCustomMod ? { customRollModifier: 0 } : {}),
+            ...(didConsumeCustomMod ? { customRollModifier: 0 } : {}),
             ...(initiativePatch ?? {}),
             ...(initiativePatch && entry.visibility === 'visible'
               ? { initiativeUpdatedAt: now }

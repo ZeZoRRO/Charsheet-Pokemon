@@ -21,7 +21,7 @@ export interface RollRequest {
   diceExpression?: string;
   /** Flat modifier applied to roll */
   modifier?: number;
-  /** Temporary one-shot custom modifier (e.g. Helping Hand) applied to d20 rolls */
+  /** Temporary one-shot custom modifier (e.g. Helping Hand) applied to rolls */
   customModifier?: number;
   /** Optional itemized breakdown parts e.g. ["DEX(+4)", "Prof(+3)"] */
   modifierParts?: string[];
@@ -583,7 +583,14 @@ export function executeRoll(req: RollRequest): RollEntry {
     });
   }
 
-  const combinedMod = baseMod + parsed.flatBonus;
+  if (customMod !== 0) {
+    segments.push({
+      sign: 1,
+      text: `Mod(${formatSignedModifier(customMod)})`,
+    });
+  }
+
+  const combinedMod = baseMod + parsed.flatBonus + customMod;
   const rawTotal = diceSum + combinedMod;
   const total = req.category === 'damage' ? Math.max(0, rawTotal) : rawTotal;
   const breakdown = `${joinSignedSegments(segments)} = ${total}`;
