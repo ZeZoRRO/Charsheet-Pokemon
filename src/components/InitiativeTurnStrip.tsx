@@ -7,6 +7,7 @@ import {
   GripVertical,
   Lock,
   RotateCcw,
+  Shield,
   User,
   X,
 } from 'lucide-react';
@@ -141,12 +142,13 @@ function DeployedPokemonMiniAvatar({
   const isFainted = mon.hpCurrent <= 0;
   const hasStatus = isStatusConditionActive(mon.statusCondition);
   const statusMeta = getStatusConditionMeta(mon.statusCondition);
+  const monTempHp = Math.max(0, Math.floor(mon.tempHp || 0));
 
   return (
     <span
       title={`${mon.name} (${mon.species}) · HP ${mon.hpCurrent}/${mon.hpMax}${
-        hasStatus ? ` · ${statusMeta.shortCode} (${statusMeta.label})` : ''
-      }`}
+        monTempHp > 0 ? ` (+${monTempHp} Temp)` : ''
+      }${hasStatus ? ` · ${statusMeta.shortCode} (${statusMeta.label})` : ''}`}
       style={hasStatus ? { borderColor: statusMeta.hex } : undefined}
       className={`relative inline-flex items-center justify-center ${sizeClass} overflow-hidden border bg-[#FFFDF9] dark:bg-[#26211D] shrink-0 shadow-xs ${
         hasStatus
@@ -596,13 +598,16 @@ export function InitiativeTurnStrip({
           const hasDeployed = deployedPokemon.length > 0;
           const visibleDeployed = deployedPokemon.slice(0, 2);
           const extraDeployedCount = Math.max(0, deployedPokemon.length - visibleDeployed.length);
+          const entryTempHp = Math.max(0, Math.floor(entry.tempHp || 0));
           const deployedTooltip = hasDeployed
             ? ` · Pokémon: ${deployedPokemon
                 .map((m) => {
                   const st = isStatusConditionActive(m.statusCondition)
                     ? ` [${getStatusConditionMeta(m.statusCondition).shortCode}]`
                     : '';
-                  return `${m.name} (${m.hpCurrent}/${m.hpMax}${st})`;
+                  const mTemp =
+                    (m.tempHp ?? 0) > 0 ? ` +${Math.floor(m.tempHp || 0)} Temp` : '';
+                  return `${m.name} (${m.hpCurrent}/${m.hpMax}${mTemp}${st})`;
                 })
                 .join(', ')}`
             : '';
@@ -621,9 +626,11 @@ export function InitiativeTurnStrip({
               }}
               title={`${entry.characterName} (${entry.playerName}) · Init ${entry.initiative}${
                 entry.hpText ? ` · HP ${entry.hpText}` : ''
-              }${entry.ac !== undefined ? ` · AC ${entry.ac}` : ''}${
-                hasStatus ? ` · ${statusMeta.label}` : ''
-              }${isActed ? ' · DONE' : ''}${deployedTooltip}`}
+              }${entryTempHp > 0 ? ` (+${entryTempHp} Temp)` : ''}${
+                entry.ac !== undefined ? ` · AC ${entry.ac}` : ''
+              }${hasStatus ? ` · ${statusMeta.label}` : ''}${
+                isActed ? ' · DONE' : ''
+              }${deployedTooltip}`}
               className={`group shrink-0 ${
                 compactCard
                   ? hasDeployed
@@ -712,15 +719,23 @@ export function InitiativeTurnStrip({
                 )}
               </div>
 
-              {/* Clean Non-Clipped Init + Name */}
+              {/* Clean Non-Clipped Init + Temp HP + Name */}
               <div className="w-full min-w-0 flex flex-col items-center leading-tight">
-                <span
-                  className={`font-mono tabular-nums text-[9px] font-bold leading-none ${
-                    isTurn ? 'text-[#C62828] dark:text-red-400' : 'text-[#6D5848] dark:text-[#A89786]'
-                  }`}
-                >
-                  #{entry.initiative}
-                </span>
+                <div className="flex items-center justify-center gap-1 leading-none">
+                  <span
+                    className={`font-mono tabular-nums text-[9px] font-bold leading-none ${
+                      isTurn ? 'text-[#C62828] dark:text-red-400' : 'text-[#6D5848] dark:text-[#A89786]'
+                    }`}
+                  >
+                    #{entry.initiative}
+                  </span>
+                  {entryTempHp > 0 && (
+                    <span className="inline-flex items-center gap-[1px] font-mono tabular-nums text-[8px] font-bold text-sky-700 dark:text-sky-300 leading-none">
+                      <Shield className="w-2 h-2 shrink-0" />
+                      +{entryTempHp}
+                    </span>
+                  )}
+                </div>
                 <span className="mt-0.5 w-full truncate text-[10px] font-semibold text-[#231B15] dark:text-[#F3ECE1]">
                   {entry.characterName}
                 </span>
@@ -961,17 +976,27 @@ export function InitiativeTurnStrip({
                     )}
                   </div>
 
-                  {hp && (
+                  {(hp || (entry.tempHp ?? 0) > 0) && (
                     <div className="flex items-center gap-2">
-                      <div className="flex-1 h-1.5 rounded-full bg-[#E7DAC9] dark:bg-[#3A312A] overflow-hidden">
-                        <div
-                          className={`h-full ${hpColor}`}
-                          style={{ width: `${hp.pct}%` }}
-                        />
-                      </div>
-                      <span className="font-mono tabular-nums text-[10px] text-[#4B3B2E] dark:text-[#CFC1B2] shrink-0">
-                        {hp.current}/{hp.max}
-                      </span>
+                      {hp && (
+                        <>
+                          <div className="flex-1 h-1.5 rounded-full bg-[#E7DAC9] dark:bg-[#3A312A] overflow-hidden">
+                            <div
+                              className={`h-full ${hpColor}`}
+                              style={{ width: `${hp.pct}%` }}
+                            />
+                          </div>
+                          <span className="font-mono tabular-nums text-[10px] text-[#4B3B2E] dark:text-[#CFC1B2] shrink-0">
+                            {hp.current}/{hp.max}
+                          </span>
+                        </>
+                      )}
+                      {(entry.tempHp ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-0.5 px-1 py-[1px] rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-700/70 font-mono tabular-nums text-[9px] font-bold text-sky-700 dark:text-sky-300 leading-none shrink-0">
+                          <Shield className="w-2.5 h-2.5 shrink-0" />
+                          +{entry.tempHp}
+                        </span>
+                      )}
                     </div>
                   )}
 
@@ -982,6 +1007,7 @@ export function InitiativeTurnStrip({
                         {entry.deployedPokemon.map((mon) => {
                           const monHasStatus = isStatusConditionActive(mon.statusCondition);
                           const monStatusMeta = getStatusConditionMeta(mon.statusCondition);
+                          const monTempHp = Math.max(0, Math.floor(mon.tempHp || 0));
                           return (
                             <span
                               key={mon.id}
@@ -997,6 +1023,11 @@ export function InitiativeTurnStrip({
                               <span className="font-mono tabular-nums text-[9px] text-[#6D5848] dark:text-[#A89786]">
                                 {mon.hpCurrent}/{mon.hpMax}
                               </span>
+                              {monTempHp > 0 && (
+                                <span className="font-mono tabular-nums text-[9px] font-bold text-sky-700 dark:text-sky-300">
+                                  +{monTempHp}
+                                </span>
+                              )}
                               {monHasStatus && (
                                 <span
                                   className={`px-1 rounded border font-mono text-[8px] font-bold leading-tight ${monStatusMeta.badgeBg} ${monStatusMeta.badgeText} ${monStatusMeta.badgeBorder}`}
@@ -1131,8 +1162,15 @@ export function InitiativeTurnStrip({
         <div className="shrink-0 flex flex-col justify-between items-stretch gap-1 pl-1.5 border-l border-[#D5C2AE] dark:border-[#3E342D] py-0.5 w-[86px] sm:w-[98px]">
           <div className="bg-[#F7F1E4] dark:bg-[#26211D] border border-[#D5C2AE] dark:border-[#453A32] rounded px-1.5 py-1 flex items-start justify-between gap-1">
             <div className="min-w-0 flex-1">
-              <div className="font-mono tabular-nums text-[8px] sm:text-[9px] font-bold uppercase text-[#92400E] dark:text-amber-300 leading-tight truncate">
-                {isOwnerOfActive ? 'Giliranmu' : `T${turnIndex + 1}/${entries.length}`}
+              <div className="flex items-center gap-1 font-mono tabular-nums text-[8px] sm:text-[9px] font-bold uppercase text-[#92400E] dark:text-amber-300 leading-tight truncate">
+                <span className="truncate">
+                  {isOwnerOfActive ? 'Giliranmu' : `T${turnIndex + 1}/${entries.length}`}
+                </span>
+                {(activeEntry?.tempHp ?? 0) > 0 && (
+                  <span className="text-sky-700 dark:text-sky-300 shrink-0">
+                    +{activeEntry.tempHp}
+                  </span>
+                )}
               </div>
               <div className="text-[10px] sm:text-[11px] font-bold text-[#231B15] dark:text-[#F3ECE1] truncate leading-tight mt-0.5">
                 {activeEntry?.characterName}

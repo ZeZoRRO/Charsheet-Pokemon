@@ -65,6 +65,9 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
   const removeTrainerItem = useCharacterStore((s) => s.removeTrainerItem);
   const updatePokemon = useCharacterStore((s) => s.updatePokemon);
   const adjustHp = useCharacterStore((s) => s.adjustHp);
+  const applyTempHp = useCharacterStore((s) => s.applyTempHp);
+  const setTempHp = useCharacterStore((s) => s.setTempHp);
+  const adjustTempHp = useCharacterStore((s) => s.adjustTempHp);
   const addMove = useCharacterStore((s) => s.addMove);
   const updateMove = useCharacterStore((s) => s.updateMove);
   const removeMove = useCharacterStore((s) => s.removeMove);
@@ -82,6 +85,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
 
   const [isEditing, setIsEditing] = useState(false);
   const [hpDeltaInput, setHpDeltaInput] = useState('5');
+  const [tempHpInput, setTempHpInput] = useState('5');
   const [failedPortraitSrc, setFailedPortraitSrc] = useState<string | null>(null);
   const [mobileSubTab, setMobileSubTab] = useState<MobileSectionTab>(
     activeChar.kind === 'pokemon' ? 'moves' : 'stats'
@@ -347,6 +351,11 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
   const applyCustomHpDelta = (sign: 1 | -1) => {
     const val = Math.max(1, parseInt(hpDeltaInput || '1', 10) || 1);
     adjustHp(activeChar.id, sign * val);
+  };
+
+  const handleApplyTempHp = () => {
+    const val = Math.max(1, parseInt(tempHpInput || '1', 10) || 1);
+    applyTempHp(activeChar.id, val);
   };
 
   const handleLinkMapToken = async () => {
@@ -1147,84 +1156,181 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
 
       {/* Combat Vitals Strip */}
       <section className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-        {/* Hit Points */}
-        <div className="col-span-3 md:col-span-2 gba-panel p-2.5 sm:p-3 flex flex-col justify-between gap-2">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6D5848] dark:text-[#A89786]">
-              <Heart className="w-3.5 h-3.5 text-[#C62828] dark:text-red-400" />
-              Hit Points
-            </span>
-            {isEditing ? (
-              <div className="flex items-center gap-1 text-xs font-mono">
-                <input
-                  type="number"
-                  value={activeChar.hpCurrent}
-                  onChange={(e) => {
-                    const val = Math.max(0, parseInt(e.target.value || '0', 10));
-                    if (isPokemon) updatePokemon(activeChar.id, { hpCurrent: val });
-                    else updateTrainer({ hpCurrent: val });
-                  }}
-                  className="gba-well w-14 px-1.5 py-0.5 text-right text-[#231B15] dark:text-[#F3ECE1]"
-                />
-                <span className="text-[#8C7664] dark:text-[#8C7B6B]">/</span>
-                <input
-                  type="number"
-                  value={activeChar.hpMax}
-                  onChange={(e) => {
-                    const val = Math.max(1, parseInt(e.target.value || '1', 10));
-                    if (isPokemon) updatePokemon(activeChar.id, { hpMax: val });
-                    else updateTrainer({ hpMax: val });
-                  }}
-                  className="gba-well w-14 px-1.5 py-0.5 text-right text-[#231B15] dark:text-[#F3ECE1]"
-                />
-              </div>
-            ) : (
-              <span className="font-mono tabular-nums text-base font-bold text-[#231B15] dark:text-[#F3ECE1]">
-                {activeChar.hpCurrent}{' '}
-                <span className="text-xs font-normal text-[#6D5848] dark:text-[#A89786]">
-                  / {activeChar.hpMax}
+        {/* Hit Points + Temporary HP */}
+        {(() => {
+          const currentTempHp = Math.max(0, Math.floor(activeChar.tempHp || 0));
+          const tempPct =
+            activeChar.hpMax > 0
+              ? Math.max(0, Math.min(100, (currentTempHp / activeChar.hpMax) * 100))
+              : currentTempHp > 0
+                ? 100
+                : 0;
+
+          return (
+            <div className="col-span-3 md:col-span-2 gba-panel p-2.5 sm:p-3 flex flex-col justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6D5848] dark:text-[#A89786]">
+                  <Heart className="w-3.5 h-3.5 text-[#C62828] dark:text-red-400" />
+                  Hit Points
                 </span>
-              </span>
-            )}
-          </div>
+                {isEditing ? (
+                  <div className="flex items-center gap-1 text-xs font-mono flex-wrap justify-end">
+                    <input
+                      type="number"
+                      value={activeChar.hpCurrent}
+                      onChange={(e) => {
+                        const val = Math.max(0, parseInt(e.target.value || '0', 10));
+                        if (isPokemon) updatePokemon(activeChar.id, { hpCurrent: val });
+                        else updateTrainer({ hpCurrent: val });
+                      }}
+                      className="gba-well w-14 px-1.5 py-0.5 text-right text-[#231B15] dark:text-[#F3ECE1]"
+                    />
+                    <span className="text-[#8C7664] dark:text-[#8C7B6B]">/</span>
+                    <input
+                      type="number"
+                      value={activeChar.hpMax}
+                      onChange={(e) => {
+                        const val = Math.max(1, parseInt(e.target.value || '1', 10));
+                        if (isPokemon) updatePokemon(activeChar.id, { hpMax: val });
+                        else updateTrainer({ hpMax: val });
+                      }}
+                      className="gba-well w-14 px-1.5 py-0.5 text-right text-[#231B15] dark:text-[#F3ECE1]"
+                    />
+                    <span className="text-sky-600 dark:text-sky-400 font-bold ml-1">+</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={currentTempHp}
+                      aria-label="Edit Temporary HP"
+                      title="Edit Temporary HP langsung"
+                      onChange={(e) => {
+                        const val = Math.max(0, parseInt(e.target.value || '0', 10) || 0);
+                        setTempHp(activeChar.id, val);
+                      }}
+                      className="gba-well w-12 px-1.5 py-0.5 text-right text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700/70"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="font-mono tabular-nums text-base font-bold text-[#231B15] dark:text-[#F3ECE1]">
+                      {activeChar.hpCurrent}{' '}
+                      <span className="text-xs font-normal text-[#6D5848] dark:text-[#A89786]">
+                        / {activeChar.hpMax}
+                      </span>
+                    </span>
+                    {currentTempHp > 0 && (
+                      <span
+                        title="Temporary HP (terpisah dari HP asli)"
+                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-700/70 font-mono tabular-nums text-xs font-bold text-sky-700 dark:text-sky-300 leading-none"
+                      >
+                        <Shield className="w-3 h-3 shrink-0" />
+                        +{currentTempHp}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
 
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-bold text-[#6D5848] dark:text-[#A89786] leading-none">
-              HP
-            </span>
-            <div className="flex-1 h-2.5 rounded-full bg-[#E7DAC9] dark:bg-[#362D27] overflow-hidden">
-              <div
-                className={`h-full rounded-full ${hpBarColor} transition-all duration-150`}
-                style={{ width: `${hpPct}%` }}
-              />
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] font-bold text-[#6D5848] dark:text-[#A89786] leading-none">
+                    HP
+                  </span>
+                  <div className="flex-1 h-2.5 rounded-full bg-[#E7DAC9] dark:bg-[#362D27] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${hpBarColor} transition-all duration-150`}
+                      style={{ width: `${hpPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {currentTempHp > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300 leading-none">
+                      THP
+                    </span>
+                    <div className="flex-1 h-1.5 rounded-full bg-sky-100 dark:bg-sky-950/60 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-sky-500 dark:bg-sky-400 transition-all duration-150"
+                        style={{ width: `${tempPct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => applyCustomHpDelta(-1)}
+                  className="gba-btn min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#B91C1C] dark:text-red-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 border-[#C62828]/60 dark:border-red-500/60 cursor-pointer"
+                >
+                  Damage
+                </button>
+                <input
+                  type="number"
+                  min={1}
+                  value={hpDeltaInput}
+                  onChange={(e) => setHpDeltaInput(e.target.value)}
+                  aria-label="HP Adjustment Amount"
+                  className="gba-well min-h-[40px] sm:min-h-0 w-16 px-2 py-1.5 sm:py-1 text-center font-mono font-bold text-xs text-[#231B15] dark:text-[#F3ECE1]"
+                />
+                <button
+                  type="button"
+                  onClick={() => applyCustomHpDelta(1)}
+                  className="gba-btn min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#15803D] dark:text-emerald-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border-[#16A34A]/60 dark:border-emerald-500/60 cursor-pointer"
+                >
+                  Heal
+                </button>
+              </div>
+
+              {/* Manual Temporary HP Controls */}
+              <div className="pt-2 border-t border-[#EFE5D6] dark:border-[#362D27] flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 mr-auto whitespace-nowrap">
+                  <Shield className="w-3.5 h-3.5 shrink-0" />
+                  <span>Temp HP</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => adjustTempHp(activeChar.id, -1)}
+                  disabled={currentTempHp <= 0}
+                  title="Kurangi Temporary HP sebesar 1"
+                  aria-label="Kurangi Temporary HP 1"
+                  className="gba-btn min-h-[34px] sm:min-h-0 px-2 py-1 text-xs font-mono font-bold text-[#4B3B2E] dark:text-[#CFC1B2] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  -1
+                </button>
+                <input
+                  type="number"
+                  min={1}
+                  value={tempHpInput}
+                  onChange={(e) => setTempHpInput(e.target.value)}
+                  aria-label="Temporary HP Amount"
+                  className="gba-well min-h-[34px] sm:min-h-0 w-14 px-1.5 py-1 text-center font-mono font-bold text-xs text-sky-700 dark:text-sky-300"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyTempHp}
+                  title="Isi Temporary HP (mempertahankan nilai yang lebih besar sesuai aturan 5e)"
+                  className="gba-btn min-h-[34px] sm:min-h-0 px-2.5 py-1 text-xs font-semibold text-sky-800 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 border-sky-400/70 dark:border-sky-600/70 cursor-pointer whitespace-nowrap"
+                >
+                  Set Temp
+                </button>
+                {currentTempHp > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTempHp(activeChar.id, 0)}
+                    title="Hapus semua Temporary HP (reset ke 0)"
+                    aria-label="Reset Temporary HP ke 0"
+                    className="gba-btn min-h-[34px] sm:min-h-0 px-2 py-1 text-xs font-mono font-semibold text-[#6D5848] dark:text-[#A89786] hover:text-[#B91C1C] dark:hover:text-red-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                  >
+                    0
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => applyCustomHpDelta(-1)}
-              className="gba-btn min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#B91C1C] dark:text-red-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 border-[#C62828]/60 dark:border-red-500/60 cursor-pointer"
-            >
-              Damage
-            </button>
-            <input
-              type="number"
-              min={1}
-              value={hpDeltaInput}
-              onChange={(e) => setHpDeltaInput(e.target.value)}
-              aria-label="HP Adjustment Amount"
-              className="gba-well min-h-[40px] sm:min-h-0 w-16 px-2 py-1.5 sm:py-1 text-center font-mono font-bold text-xs text-[#231B15] dark:text-[#F3ECE1]"
-            />
-            <button
-              type="button"
-              onClick={() => applyCustomHpDelta(1)}
-              className="gba-btn min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#15803D] dark:text-emerald-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border-[#16A34A]/60 dark:border-emerald-500/60 cursor-pointer"
-            >
-              Heal
-            </button>
-          </div>
-        </div>
+          );
+        })()}
 
         {/* Armor Class */}
         <div className="col-span-1 gba-panel p-2.5 sm:p-3.5 flex flex-col justify-between">

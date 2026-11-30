@@ -115,6 +115,7 @@ export interface DeployedPokemonSummary {
   avatarUrl?: string;
   hpCurrent: number;
   hpMax: number;
+  tempHp?: number;
   statusCondition?: string;
   profBonus?: number;
   linkedTokenName?: string;
@@ -271,6 +272,7 @@ export interface RollEntry {
   dexMod?: number;
   avatarUrl?: string;
   hpText?: string;
+  tempHp?: number;
   ac?: number;
   statusCondition?: string;
   statusNote?: string;
@@ -290,6 +292,7 @@ export interface InitiativeEntry {
   breakdown: string;
   visibility: RollVisibility;
   hpText?: string;
+  tempHp?: number;
   ac?: number;
   statusCondition?: string;
   avatarUrl?: string;

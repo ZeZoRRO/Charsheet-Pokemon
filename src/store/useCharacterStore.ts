@@ -113,6 +113,7 @@ function upsertInitiativeFromRoll(
         : 0;
 
   let hpText: string | undefined;
+  let tempHp: number | undefined;
   let ac: number | undefined;
   let statusCondition: string | undefined;
   let avatarUrl: string | undefined;
@@ -132,6 +133,10 @@ function upsertInitiativeFromRoll(
   if (roll.source === 'local') {
     if (roll.characterId === 'trainer') {
       hpText = `${state.party.trainer.hpCurrent}/${state.party.trainer.hpMax}`;
+      tempHp =
+        state.party.trainer.tempHp > 0
+          ? Math.floor(state.party.trainer.tempHp)
+          : undefined;
       ac = state.party.trainer.ac;
       avatarUrl = state.party.trainer.avatarUrl || roll.avatarUrl || existing?.avatarUrl;
       profBonus = getProficiencyBonus(
@@ -143,6 +148,7 @@ function upsertInitiativeFromRoll(
       const mon = state.party.pokemon.find((p) => p.id === roll.characterId);
       if (mon) {
         hpText = `${mon.hpCurrent}/${mon.hpMax}`;
+        tempHp = mon.tempHp > 0 ? Math.floor(mon.tempHp) : undefined;
         ac = mon.ac;
         statusCondition = mon.statusCondition;
         avatarUrl =
@@ -154,6 +160,7 @@ function upsertInitiativeFromRoll(
     }
   } else {
     hpText = roll.hpText ?? existing?.hpText;
+    tempHp = roll.tempHp ?? existing?.tempHp;
     ac = roll.ac ?? existing?.ac;
     statusCondition = roll.statusCondition ?? existing?.statusCondition;
     avatarUrl = roll.avatarUrl || existing?.avatarUrl || speciesFallback;
@@ -172,6 +179,7 @@ function upsertInitiativeFromRoll(
     breakdown: roll.breakdown,
     visibility: roll.visibility,
     hpText,
+    ...(tempHp && tempHp > 0 ? { tempHp } : {}),
     ac,
     statusCondition,
     avatarUrl,
@@ -253,12 +261,14 @@ function syncLocalPartyEntriesInInitiative(
 
     if (entry.characterId === 'trainer') {
       const nextHpText = `${party.trainer.hpCurrent}/${party.trainer.hpMax}`;
+      const nextTempHp = Math.max(0, Math.floor(party.trainer.tempHp || 0));
       const nextAvatar = party.trainer.avatarUrl || entry.avatarUrl;
       const sameDeployed =
         JSON.stringify(entry.deployedPokemon ?? []) === nextDeployedJson;
       if (
         entry.characterName === party.trainer.name &&
         entry.hpText === nextHpText &&
+        (entry.tempHp ?? 0) === nextTempHp &&
         entry.ac === party.trainer.ac &&
         entry.avatarUrl === nextAvatar &&
         entry.profBonus === trainerProf &&
@@ -271,6 +281,7 @@ function syncLocalPartyEntriesInInitiative(
         ...entry,
         characterName: party.trainer.name,
         hpText: nextHpText,
+        tempHp: nextTempHp > 0 ? nextTempHp : undefined,
         ac: party.trainer.ac,
         avatarUrl: nextAvatar,
         profBonus: trainerProf,
@@ -282,12 +293,14 @@ function syncLocalPartyEntriesInInitiative(
     const mon = party.pokemon.find((p) => p.id === entry.characterId);
     if (!mon) return entry;
     const nextHpText = `${mon.hpCurrent}/${mon.hpMax}`;
+    const nextTempHp = Math.max(0, Math.floor(mon.tempHp || 0));
     const nextAvatar =
       mon.avatarUrl || entry.avatarUrl || getPokemonArtworkUrl(mon.species);
     const monProf = getProficiencyBonus(mon.level, mon.proficiencyOverride);
     if (
       entry.characterName === mon.name &&
       entry.hpText === nextHpText &&
+      (entry.tempHp ?? 0) === nextTempHp &&
       entry.ac === mon.ac &&
       (entry.statusCondition || 'Healthy') === (mon.statusCondition || 'Healthy') &&
       entry.avatarUrl === nextAvatar &&
@@ -300,6 +313,7 @@ function syncLocalPartyEntriesInInitiative(
       ...entry,
       characterName: mon.name,
       hpText: nextHpText,
+      tempHp: nextTempHp > 0 ? nextTempHp : undefined,
       ac: mon.ac,
       statusCondition: mon.statusCondition,
       avatarUrl: nextAvatar,
@@ -530,6 +544,9 @@ interface CharacterStoreState {
   updatePokemon: (id: string, patch: Partial<PokemonSheet>) => void;
   removePokemon: (id: string) => void;
   adjustHp: (characterId: 'trainer' | string, delta: number) => void;
+  applyTempHp: (characterId: 'trainer' | string, amount: number) => void;
+  setTempHp: (characterId: 'trainer' | string, value: number) => void;
+  adjustTempHp: (characterId: 'trainer' | string, delta: number) => void;
   linkPokemonToken: (pokemonId: string, tokenId: string, tokenName: string) => void;
   unlinkPokemonToken: (pokemonId: string) => void;
 
@@ -569,9 +586,11 @@ interface CharacterStoreState {
     dexMod?: number;
     ac?: number;
     hpText?: string;
+    tempHp?: number;
     avatarUrl?: string;
   }) => void;
   updateInitiativeScore: (id: string, initiative: number) => void;
+  updateInitiativeTempHp: (id: string, tempHp: number) => void;
   updateInitiativeStatus: (id: string, statusCondition: string) => void;
   removeInitiativeEntry: (id: string) => void;
   setInitiativeTurnIndex: (index: number) => void;
@@ -1432,6 +1451,195 @@ export const useCharacterStore = create<CharacterStoreState>()(
         }
       },
 
+      applyTempHp: (characterId, amount) => {
+        const cleanAmount = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+        if (cleanAmount <= 0) return;
+        let syncedInitiative = false;
+        set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
+          let nextTrainer = state.party.trainer;
+          let nextPokemon = state.party.pokemon;
+
+          if (characterId === 'trainer') {
+            const currentTemp = Math.max(0, Math.floor(state.party.trainer.tempHp || 0));
+            const nextTemp = Math.max(currentTemp, cleanAmount);
+            if (nextTemp === currentTemp) return state;
+            nextTrainer = { ...state.party.trainer, tempHp: nextTemp };
+          } else {
+            let changed = false;
+            nextPokemon = state.party.pokemon.map((p) => {
+              if (p.id !== characterId) return p;
+              const currentTemp = Math.max(0, Math.floor(p.tempHp || 0));
+              const nextTemp = Math.max(currentTemp, cleanAmount);
+              if (nextTemp === currentTemp) return p;
+              changed = true;
+              return { ...p, tempHp: nextTemp };
+            });
+            if (!changed) return state;
+          }
+
+          const nextParty: PartyWorkspace = {
+            trainer: nextTrainer,
+            pokemon: nextPokemon,
+          };
+          const myOwnerId = state.obrState.playerId || 'local-player';
+          const synced = syncLocalPartyEntriesInInitiative(
+            state.initiativeList,
+            nextParty,
+            myOwnerId,
+            now
+          );
+          syncedInitiative = synced.changed;
+
+          return {
+            party: nextParty,
+            ...(synced.changed
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
+              : {}),
+          };
+        });
+
+        if (syncedInitiative) {
+          persistAllInitiativeLayers(get());
+        }
+        if (characterId !== 'trainer') {
+          const updatedMon = get().party.pokemon.find((p) => p.id === characterId);
+          if (updatedMon?.linkedTokenId) {
+            void syncPokemonTokenOverlay(updatedMon);
+          }
+        }
+      },
+
+      setTempHp: (characterId, value) => {
+        const cleanValue = Math.max(0, Math.floor(Number.isFinite(value) ? value : 0));
+        let syncedInitiative = false;
+        set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
+          let nextTrainer = state.party.trainer;
+          let nextPokemon = state.party.pokemon;
+
+          if (characterId === 'trainer') {
+            if (Math.max(0, Math.floor(state.party.trainer.tempHp || 0)) === cleanValue) {
+              return state;
+            }
+            nextTrainer = { ...state.party.trainer, tempHp: cleanValue };
+          } else {
+            let changed = false;
+            nextPokemon = state.party.pokemon.map((p) => {
+              if (p.id !== characterId) return p;
+              if (Math.max(0, Math.floor(p.tempHp || 0)) === cleanValue) return p;
+              changed = true;
+              return { ...p, tempHp: cleanValue };
+            });
+            if (!changed) return state;
+          }
+
+          const nextParty: PartyWorkspace = {
+            trainer: nextTrainer,
+            pokemon: nextPokemon,
+          };
+          const myOwnerId = state.obrState.playerId || 'local-player';
+          const synced = syncLocalPartyEntriesInInitiative(
+            state.initiativeList,
+            nextParty,
+            myOwnerId,
+            now
+          );
+          syncedInitiative = synced.changed;
+
+          return {
+            party: nextParty,
+            ...(synced.changed
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
+              : {}),
+          };
+        });
+
+        if (syncedInitiative) {
+          persistAllInitiativeLayers(get());
+        }
+        if (characterId !== 'trainer') {
+          const updatedMon = get().party.pokemon.find((p) => p.id === characterId);
+          if (updatedMon?.linkedTokenId) {
+            void syncPokemonTokenOverlay(updatedMon);
+          }
+        }
+      },
+
+      adjustTempHp: (characterId, delta) => {
+        const safeDelta = Number.isFinite(delta) ? Math.trunc(delta) : 0;
+        if (safeDelta === 0) return;
+        let syncedInitiative = false;
+        set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
+          let nextTrainer = state.party.trainer;
+          let nextPokemon = state.party.pokemon;
+
+          if (characterId === 'trainer') {
+            const currentTemp = Math.max(0, Math.floor(state.party.trainer.tempHp || 0));
+            const nextTemp = Math.max(0, currentTemp + safeDelta);
+            if (nextTemp === currentTemp) return state;
+            nextTrainer = { ...state.party.trainer, tempHp: nextTemp };
+          } else {
+            let changed = false;
+            nextPokemon = state.party.pokemon.map((p) => {
+              if (p.id !== characterId) return p;
+              const currentTemp = Math.max(0, Math.floor(p.tempHp || 0));
+              const nextTemp = Math.max(0, currentTemp + safeDelta);
+              if (nextTemp === currentTemp) return p;
+              changed = true;
+              return { ...p, tempHp: nextTemp };
+            });
+            if (!changed) return state;
+          }
+
+          const nextParty: PartyWorkspace = {
+            trainer: nextTrainer,
+            pokemon: nextPokemon,
+          };
+          const myOwnerId = state.obrState.playerId || 'local-player';
+          const synced = syncLocalPartyEntriesInInitiative(
+            state.initiativeList,
+            nextParty,
+            myOwnerId,
+            now
+          );
+          syncedInitiative = synced.changed;
+
+          return {
+            party: nextParty,
+            ...(synced.changed
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
+              : {}),
+          };
+        });
+
+        if (syncedInitiative) {
+          persistAllInitiativeLayers(get());
+        }
+        if (characterId !== 'trainer') {
+          const updatedMon = get().party.pokemon.find((p) => p.id === characterId);
+          if (updatedMon?.linkedTokenId) {
+            void syncPokemonTokenOverlay(updatedMon);
+          }
+        }
+      },
+
       linkPokemonToken: (pokemonId, tokenId, tokenName) => {
         const prevPokemon = get().party.pokemon.find((p) => p.id === pokemonId);
         const oldTokenId = prevPokemon?.linkedTokenId;
@@ -1878,10 +2086,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
         if (rawEntry.category === 'initiative') {
           if (rawEntry.characterId === 'trainer') {
+            const trainerTemp = Math.max(0, Math.floor(party.trainer.tempHp || 0));
             entry = {
               ...entry,
               avatarUrl: party.trainer.avatarUrl,
               hpText: `${party.trainer.hpCurrent}/${party.trainer.hpMax}`,
+              ...(trainerTemp > 0 ? { tempHp: trainerTemp } : {}),
               ac: party.trainer.ac,
               profBonus: getProficiencyBonus(
                 party.trainer.level,
@@ -1892,10 +2102,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
           } else {
             const mon = party.pokemon.find((p) => p.id === rawEntry.characterId);
             if (mon) {
+              const monTemp = Math.max(0, Math.floor(mon.tempHp || 0));
               entry = {
                 ...entry,
                 avatarUrl: mon.avatarUrl || getPokemonArtworkUrl(mon.species),
                 hpText: `${mon.hpCurrent}/${mon.hpMax}`,
+                ...(monTemp > 0 ? { tempHp: monTemp } : {}),
                 ac: mon.ac,
                 statusCondition: mon.statusCondition,
                 profBonus: getProficiencyBonus(mon.level, mon.proficiencyOverride),
@@ -2045,11 +2257,15 @@ export const useCharacterStore = create<CharacterStoreState>()(
           rollLogClearedAt: new Date().toISOString(),
         }),
 
-      addManualInitiative: ({ name, initiative, dexMod = 0, ac, hpText, avatarUrl }) => {
+      addManualInitiative: ({ name, initiative, dexMod = 0, ac, hpText, tempHp, avatarUrl }) => {
         const trimmed = name.trim();
         if (!trimmed) return;
         const currentObr = get().obrState;
         if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+        const cleanTempHp = Math.max(
+          0,
+          Math.floor(Number.isFinite(Number(tempHp)) ? Number(tempHp) : 0)
+        );
 
         set((state) => {
           const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
@@ -2068,6 +2284,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
             visibility: 'visible',
             ac,
             hpText: hpText?.trim() || undefined,
+            ...(cleanTempHp > 0 ? { tempHp: cleanTempHp } : {}),
             avatarUrl: resolvedAvatar,
             hasActed: false,
             isNpc: true,
@@ -2116,6 +2333,39 @@ export const useCharacterStore = create<CharacterStoreState>()(
           };
         });
         persistAllInitiativeLayers(get());
+      },
+
+      updateInitiativeTempHp: (id, tempHp) => {
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+        const cleanTempHp = Math.max(
+          0,
+          Math.floor(Number.isFinite(tempHp) ? tempHp : 0)
+        );
+        let didChange = false;
+        set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
+          const nextList = state.initiativeList.map((entry) => {
+            if (entry.id !== id) return entry;
+            if ((entry.tempHp ?? 0) === cleanTempHp) return entry;
+            didChange = true;
+            return {
+              ...entry,
+              tempHp: cleanTempHp > 0 ? cleanTempHp : undefined,
+              updatedAt: now,
+            };
+          });
+          if (!didChange) return state;
+          return {
+            initiativeList: nextList,
+            initiativeUpdatedAt: now,
+            initiativeRevision: nextRevision(state.initiativeRevision),
+            initiativeAuthorRole: resolveAuthorRole(state.obrState),
+          };
+        });
+        if (didChange) {
+          persistAllInitiativeLayers(get());
+        }
       },
 
       updateInitiativeStatus: (id, statusCondition) => {
@@ -2764,6 +3014,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
               const statsChanged =
                 localEntry.characterName !== incoming.characterName ||
                 localEntry.hpText !== incoming.hpText ||
+                (localEntry.tempHp ?? 0) !== (incoming.tempHp ?? 0) ||
                 localEntry.ac !== incoming.ac ||
                 localEntry.avatarUrl !== incoming.avatarUrl ||
                 localEntry.profBonus !== incoming.profBonus ||
@@ -2777,6 +3028,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
                 ...localEntry,
                 characterName: incoming.characterName,
                 hpText: incoming.hpText ?? localEntry.hpText,
+                tempHp: incoming.tempHp,
                 ac: incoming.ac ?? localEntry.ac,
                 avatarUrl: incoming.avatarUrl || localEntry.avatarUrl,
                 profBonus: incoming.profBonus ?? localEntry.profBonus,
@@ -2857,6 +3109,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
               ...entry,
               avatarUrl: entry.avatarUrl || prev?.avatarUrl || speciesFallback,
               hpText: entry.hpText ?? prev?.hpText,
+              tempHp: entry.tempHp,
               ac: entry.ac ?? prev?.ac,
               statusCondition: entry.statusCondition ?? prev?.statusCondition,
               profBonus: entry.profBonus ?? prev?.profBonus,

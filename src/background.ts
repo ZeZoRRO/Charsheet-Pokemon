@@ -79,6 +79,7 @@ if (OBR.isAvailable) {
         if (
           entry.characterName === match.characterName &&
           entry.hpText === match.hpText &&
+          (entry.tempHp ?? 0) === (match.tempHp ?? 0) &&
           entry.ac === match.ac &&
           entry.avatarUrl === match.avatarUrl &&
           entry.profBonus === match.profBonus &&
@@ -93,6 +94,7 @@ if (OBR.isAvailable) {
           ...entry,
           characterName: match.characterName,
           hpText: match.hpText ?? entry.hpText,
+          tempHp: match.tempHp,
           ac: match.ac ?? entry.ac,
           avatarUrl: match.avatarUrl || entry.avatarUrl,
           profBonus: match.profBonus ?? entry.profBonus,

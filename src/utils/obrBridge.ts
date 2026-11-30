@@ -106,6 +106,9 @@ function compactRollForRoomMetadata(roll: RollEntry): RollEntry {
     ...(typeof roll.dexMod === 'number' ? { dexMod: roll.dexMod } : {}),
     ...(safeAvatar ? { avatarUrl: safeAvatar } : {}),
     ...(roll.hpText ? { hpText: roll.hpText } : {}),
+    ...(typeof roll.tempHp === 'number' && roll.tempHp > 0
+      ? { tempHp: Math.floor(roll.tempHp) }
+      : {}),
     ...(typeof roll.ac === 'number' ? { ac: roll.ac } : {}),
     ...(roll.statusCondition ? { statusCondition: roll.statusCondition } : {}),
     ...(roll.statusNote ? { statusNote: roll.statusNote.slice(0, 100) } : {}),

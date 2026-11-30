@@ -65,6 +65,10 @@ export function PartySidebar({
   const activeSummaryHp = activePokemon
     ? `${activePokemon.hpCurrent}/${activePokemon.hpMax}`
     : `${party.trainer.hpCurrent}/${party.trainer.hpMax}`;
+  const activeSummaryTempHp = Math.max(
+    0,
+    Math.floor((activePokemon ? activePokemon.tempHp : party.trainer.tempHp) || 0)
+  );
 
   const renderTrainerCard = (isMobileContext: boolean) => {
     const isActive = activeCharacterId === 'trainer';
@@ -102,20 +106,45 @@ export function PartySidebar({
           </p>
         </div>
 
-        {/* Row 2: HP Bar + Value */}
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-[10px] font-bold text-[#6D5848] dark:text-[#A89786] leading-none shrink-0">
-            HP
-          </span>
-          <div className="flex-1 h-2 rounded-full bg-[#E7DAC9] dark:bg-[#3A312A] overflow-hidden">
-            <div
-              className={`h-full rounded-full ${getGbaHpBarColor(trainerHpPct)} transition-all duration-150`}
-              style={{ width: `${trainerHpPct}%` }}
-            />
+        {/* Row 2: HP Bar + Value + Temp HP */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[10px] font-bold text-[#6D5848] dark:text-[#A89786] leading-none shrink-0">
+              HP
+            </span>
+            <div className="flex-1 h-2 rounded-full bg-[#E7DAC9] dark:bg-[#3A312A] overflow-hidden">
+              <div
+                className={`h-full rounded-full ${getGbaHpBarColor(trainerHpPct)} transition-all duration-150`}
+                style={{ width: `${trainerHpPct}%` }}
+              />
+            </div>
+            <span className="font-mono tabular-nums text-[11px] font-semibold text-[#231B15] dark:text-[#F3ECE1] shrink-0">
+              {party.trainer.hpCurrent}/{party.trainer.hpMax}
+            </span>
+            {party.trainer.tempHp > 0 && (
+              <span
+                title={`Temporary HP: +${party.trainer.tempHp}`}
+                className="inline-flex items-center gap-0.5 px-1 py-[1px] rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-700/70 font-mono tabular-nums text-[10px] font-bold text-sky-700 dark:text-sky-300 leading-none shrink-0"
+              >
+                <Shield className="w-2.5 h-2.5 shrink-0" />
+                +{party.trainer.tempHp}
+              </span>
+            )}
           </div>
-          <span className="font-mono tabular-nums text-[11px] font-semibold text-[#231B15] dark:text-[#F3ECE1] shrink-0">
-            {party.trainer.hpCurrent}/{party.trainer.hpMax}
-          </span>
+          {party.trainer.tempHp > 0 && (
+            <div className="h-1 rounded-full bg-sky-100 dark:bg-sky-950/60 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-sky-500 dark:bg-sky-400 transition-all duration-150"
+                style={{
+                  width: `${
+                    party.trainer.hpMax > 0
+                      ? Math.min(100, (party.trainer.tempHp / party.trainer.hpMax) * 100)
+                      : 100
+                  }%`,
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {/* Row 3: Badges/Money + HP Steppers */}
@@ -229,20 +258,45 @@ export function PartySidebar({
           </p>
         </div>
 
-        {/* Row 2: HP Bar + Value */}
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-[10px] font-bold text-[#6D5848] dark:text-[#A89786] leading-none shrink-0">
-            HP
-          </span>
-          <div className="flex-1 h-2 rounded-full bg-[#E7DAC9] dark:bg-[#3A312A] overflow-hidden">
-            <div
-              className={`h-full rounded-full ${getGbaHpBarColor(hpPct)} transition-all duration-150`}
-              style={{ width: `${hpPct}%` }}
-            />
+        {/* Row 2: HP Bar + Value + Temp HP */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[10px] font-bold text-[#6D5848] dark:text-[#A89786] leading-none shrink-0">
+              HP
+            </span>
+            <div className="flex-1 h-2 rounded-full bg-[#E7DAC9] dark:bg-[#3A312A] overflow-hidden">
+              <div
+                className={`h-full rounded-full ${getGbaHpBarColor(hpPct)} transition-all duration-150`}
+                style={{ width: `${hpPct}%` }}
+              />
+            </div>
+            <span className="font-mono tabular-nums text-[11px] font-semibold text-[#231B15] dark:text-[#F3ECE1] shrink-0">
+              {mon.hpCurrent}/{mon.hpMax}
+            </span>
+            {mon.tempHp > 0 && (
+              <span
+                title={`Temporary HP: +${mon.tempHp}`}
+                className="inline-flex items-center gap-0.5 px-1 py-[1px] rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-700/70 font-mono tabular-nums text-[10px] font-bold text-sky-700 dark:text-sky-300 leading-none shrink-0"
+              >
+                <Shield className="w-2.5 h-2.5 shrink-0" />
+                +{mon.tempHp}
+              </span>
+            )}
           </div>
-          <span className="font-mono tabular-nums text-[11px] font-semibold text-[#231B15] dark:text-[#F3ECE1] shrink-0">
-            {mon.hpCurrent}/{mon.hpMax}
-          </span>
+          {mon.tempHp > 0 && (
+            <div className="h-1 rounded-full bg-sky-100 dark:bg-sky-950/60 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-sky-500 dark:bg-sky-400 transition-all duration-150"
+                style={{
+                  width: `${
+                    mon.hpMax > 0
+                      ? Math.min(100, (mon.tempHp / mon.hpMax) * 100)
+                      : 100
+                  }%`,
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {/* Row 3: AC/SR + Controls */}
@@ -313,6 +367,12 @@ export function PartySidebar({
                 <span className="font-mono tabular-nums text-[11px] text-[#6D5848] dark:text-[#A89786] shrink-0">
                   {activeSummaryHp}
                 </span>
+                {activeSummaryTempHp > 0 && (
+                  <span className="inline-flex items-center gap-0.5 font-mono tabular-nums text-[10px] font-bold text-sky-700 dark:text-sky-300 shrink-0">
+                    <Shield className="w-2.5 h-2.5 shrink-0" />
+                    +{activeSummaryTempHp}
+                  </span>
+                )}
               </div>
               <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6D5848] dark:text-[#A89786] shrink-0">
                 <span>Party ({party.pokemon.length}/6)</span>

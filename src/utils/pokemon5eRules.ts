@@ -1441,17 +1441,24 @@ export function buildDeployedPokemonSummaries(
 ): DeployedPokemonSummary[] {
   return pokemonList
     .filter((p) => Boolean(p.linkedTokenId))
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      species: p.species,
-      avatarUrl: p.avatarUrl || getPokemonArtworkUrl(p.species),
-      hpCurrent: Math.max(0, Math.floor(p.hpCurrent || 0)),
-      hpMax: Math.max(1, Math.floor(p.hpMax || 1)),
-      statusCondition: p.statusCondition,
-      profBonus: getProficiencyBonus(p.level, p.proficiencyOverride),
-      linkedTokenName: p.linkedTokenName,
-    }));
+    .map((p) => {
+      const cleanTempHp = Math.max(
+        0,
+        Math.floor(Number.isFinite(Number(p.tempHp)) ? Number(p.tempHp) : 0)
+      );
+      return {
+        id: p.id,
+        name: p.name,
+        species: p.species,
+        avatarUrl: p.avatarUrl || getPokemonArtworkUrl(p.species),
+        hpCurrent: Math.max(0, Math.floor(p.hpCurrent || 0)),
+        hpMax: Math.max(1, Math.floor(p.hpMax || 1)),
+        ...(cleanTempHp > 0 ? { tempHp: cleanTempHp } : {}),
+        statusCondition: p.statusCondition,
+        profBonus: getProficiencyBonus(p.level, p.proficiencyOverride),
+        linkedTokenName: p.linkedTokenName,
+      };
+    });
 }
 
 export interface EndTurnDamageEvent {

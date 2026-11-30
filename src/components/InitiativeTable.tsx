@@ -16,6 +16,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Shield,
   Trash2,
   User,
   X,
@@ -127,6 +128,7 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
   const performRoll = useCharacterStore((s) => s.performRoll);
   const addManualInitiative = useCharacterStore((s) => s.addManualInitiative);
   const updateInitiativeScore = useCharacterStore((s) => s.updateInitiativeScore);
+  const updateInitiativeTempHp = useCharacterStore((s) => s.updateInitiativeTempHp);
   const updateInitiativeStatus = useCharacterStore((s) => s.updateInitiativeStatus);
   const removeInitiativeEntry = useCharacterStore((s) => s.removeInitiativeEntry);
   const setInitiativeTurnIndex = useCharacterStore((s) => s.setInitiativeTurnIndex);
@@ -147,6 +149,7 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
   const [npcInit, setNpcInit] = useState('12');
   const [npcAc, setNpcAc] = useState('');
   const [npcHp, setNpcHp] = useState('');
+  const [npcTempHp, setNpcTempHp] = useState('');
   const [npcAvatarUrl, setNpcAvatarUrl] = useState('');
 
   const [showSaveForm, setShowSaveForm] = useState(false);
@@ -202,16 +205,22 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
     if (!trimmed) return;
     const parsedInit = parseInt(npcInit, 10);
     const parsedAc = npcAc.trim() ? parseInt(npcAc, 10) : undefined;
+    const parsedTempHp = npcTempHp.trim() ? parseInt(npcTempHp, 10) : undefined;
     addManualInitiative({
       name: trimmed,
       initiative: Number.isNaN(parsedInit) ? 10 : parsedInit,
       ac: parsedAc !== undefined && !Number.isNaN(parsedAc) ? parsedAc : undefined,
       hpText: npcHp.trim() || undefined,
+      tempHp:
+        parsedTempHp !== undefined && !Number.isNaN(parsedTempHp)
+          ? Math.max(0, parsedTempHp)
+          : undefined,
       avatarUrl: npcAvatarUrl.trim() || undefined,
     });
     setNpcName('');
     setNpcAc('');
     setNpcHp('');
+    setNpcTempHp('');
     setNpcAvatarUrl('');
     setShowAddForm(false);
   };
@@ -295,9 +304,11 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
 
     if (isLocalOwner) {
       if (entry.characterId === 'trainer') {
+        const trainerTemp = Math.max(0, Math.floor(party.trainer.tempHp || 0));
         return {
           ...entry,
           hpText: `${party.trainer.hpCurrent}/${party.trainer.hpMax}`,
+          tempHp: trainerTemp > 0 ? trainerTemp : undefined,
           ac: party.trainer.ac,
           avatarUrl: party.trainer.avatarUrl || entry.avatarUrl,
           profBonus: getProficiencyBonus(
@@ -309,9 +320,11 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
       }
       const mon = party.pokemon.find((p) => p.id === entry.characterId);
       if (mon) {
+        const monTemp = Math.max(0, Math.floor(mon.tempHp || 0));
         return {
           ...entry,
           hpText: `${mon.hpCurrent}/${mon.hpMax}`,
+          tempHp: monTemp > 0 ? monTemp : undefined,
           ac: mon.ac,
           statusCondition: mon.statusCondition,
           profBonus: getProficiencyBonus(mon.level, mon.proficiencyOverride),
@@ -748,7 +761,7 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
               />
             </div>
 
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
                 <label className="block text-xs font-medium text-[#4B3B2E] dark:text-[#CFC1B2] mb-1">Init</label>
                 <div className="flex items-center gap-1">
@@ -788,6 +801,18 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                   onChange={(e) => setNpcHp(e.target.value)}
                   placeholder="45/45"
                   className="gba-well w-full px-2 py-1.5 text-xs font-mono tabular-nums text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] text-right"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-sky-700 dark:text-sky-300 mb-1">Temp HP</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={npcTempHp}
+                  onChange={(e) => setNpcTempHp(e.target.value)}
+                  placeholder="0"
+                  className="gba-well w-full px-2 py-1.5 text-xs font-mono tabular-nums text-sky-700 dark:text-sky-300 placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] text-right"
                 />
               </div>
             </div>
@@ -1022,8 +1047,8 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                     )}
                   </div>
 
-                  {/* Row 2: HP Bar & AC Strip */}
-                  {(entry.hpText || entry.ac !== undefined) && (
+                  {/* Row 2: HP Bar, Temp HP & AC Strip */}
+                  {(entry.hpText || (entry.tempHp ?? 0) > 0 || entry.ac !== undefined) && (
                     <div className="flex flex-wrap items-center gap-2.5 bg-[#FBF7EE] dark:bg-[#151210] border border-[#E6DAC8] dark:border-[#3E342D] rounded-md px-2.5 py-1.5">
                       {entry.hpText ? (
                         <div className="flex items-center gap-2 flex-1 min-w-[140px]">
@@ -1045,6 +1070,16 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                       ) : (
                         <span className="font-mono text-xs text-[#8C7664] dark:text-[#8C7B6B] flex-1">
                           HP —
+                        </span>
+                      )}
+
+                      {(entry.tempHp ?? 0) > 0 && (
+                        <span
+                          title={`Temporary HP: +${entry.tempHp}`}
+                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-700/70 font-mono tabular-nums text-[10px] font-bold text-sky-700 dark:text-sky-300 leading-none shrink-0"
+                        >
+                          <Shield className="w-2.5 h-2.5 shrink-0" />
+                          +{entry.tempHp} Temp
                         </span>
                       )}
 
@@ -1071,6 +1106,7 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                             const monHasStatus = isStatusConditionActive(mon.statusCondition);
                             const monStatusMeta = getStatusConditionMeta(mon.statusCondition);
                             const monFainted = mon.hpCurrent <= 0;
+                            const monTempHp = Math.max(0, Math.floor(mon.tempHp || 0));
                             const isLocalTrainer =
                               !entry.isNpc &&
                               (entry.ownerId === obrState.playerId ||
@@ -1092,9 +1128,16 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                                   <span className="text-[11px] font-bold text-[#231B15] dark:text-[#F3ECE1] truncate max-w-[96px]">
                                     {mon.name}
                                   </span>
-                                  <span className="font-mono tabular-nums text-[10px] text-[#6D5848] dark:text-[#A89786]">
-                                    HP {mon.hpCurrent}/{mon.hpMax}
-                                  </span>
+                                  <div className="flex items-center gap-1">
+                                    <span className="font-mono tabular-nums text-[10px] text-[#6D5848] dark:text-[#A89786]">
+                                      HP {mon.hpCurrent}/{mon.hpMax}
+                                    </span>
+                                    {monTempHp > 0 && (
+                                      <span className="font-mono tabular-nums text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                                        +{monTempHp}
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                                 {monHasStatus && (
                                   <span
@@ -1113,8 +1156,8 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                                 type="button"
                                 onClick={() => onSelectPokemonSheet?.(mon.id)}
                                 title={`Buka sheet ${mon.name} (${mon.species})${
-                                  monHasStatus ? ` · ${monStatusMeta.label}` : ''
-                                }`}
+                                  monTempHp > 0 ? ` · +${monTempHp} Temp HP` : ''
+                                }${monHasStatus ? ` · ${monStatusMeta.label}` : ''}`}
                                 className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[#D5C2AE] dark:border-[#453A32] bg-[#FFFDF9] dark:bg-[#26211D] hover:border-[#B45309] dark:hover:border-amber-500 transition-colors cursor-pointer"
                               >
                                 {chipBody}
@@ -1123,8 +1166,8 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                               <div
                                 key={mon.id}
                                 title={`${mon.name} (${mon.species}) · HP ${mon.hpCurrent}/${mon.hpMax}${
-                                  monHasStatus ? ` · ${monStatusMeta.label}` : ''
-                                }`}
+                                  monTempHp > 0 ? ` (+${monTempHp} Temp HP)` : ''
+                                }${monHasStatus ? ` · ${monStatusMeta.label}` : ''}`}
                                 className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[#D5C2AE] dark:border-[#453A32] bg-[#FFFDF9] dark:bg-[#26211D]"
                               >
                                 {chipBody}
@@ -1135,7 +1178,7 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                       </div>
                     )}
 
-                  {/* Row 3: Status Condition & Initiative Score Controls */}
+                  {/* Row 3: Status Condition, NPC Temp HP & Initiative Score Controls */}
                   <div className="pt-2 border-t border-[#EFE5D6] dark:border-[#362D27] flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       {entry.characterId === 'trainer' ? (
@@ -1173,39 +1216,74 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-                      <span className="text-[11px] text-[#6D5848] dark:text-[#A89786] mr-0.5">Init</span>
-                      {canControlTurns && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateInitiativeScore(entry.id, entry.initiative - 1)
-                          }
-                          aria-label={`Decrease initiative for ${entry.characterName}`}
-                          className="gba-btn w-8 h-8 bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] inline-flex items-center justify-center cursor-pointer"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
+                    <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+                      {entry.isNpc && canControlTurns && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="inline-flex items-center gap-0.5 text-[11px] text-sky-700 dark:text-sky-300 mr-0.5">
+                            <Shield className="w-3 h-3" />
+                            Temp
+                          </span>
+                          <button
+                            type="button"
+                            disabled={(entry.tempHp ?? 0) <= 0}
+                            onClick={() =>
+                              updateInitiativeTempHp(entry.id, (entry.tempHp ?? 0) - 1)
+                            }
+                            aria-label={`Decrease Temp HP for ${entry.characterName}`}
+                            className="gba-btn w-7 h-7 bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] disabled:opacity-40 disabled:cursor-not-allowed text-[#231B15] dark:text-[#F3ECE1] inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="min-w-[22px] text-center font-mono tabular-nums text-xs font-bold text-sky-700 dark:text-sky-300">
+                            {entry.tempHp ?? 0}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateInitiativeTempHp(entry.id, (entry.tempHp ?? 0) + 1)
+                            }
+                            aria-label={`Increase Temp HP for ${entry.characterName}`}
+                            className="gba-btn w-7 h-7 bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-sky-700 dark:text-sky-300 inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
                       )}
-                      <span
-                        className={`min-w-[28px] text-center font-mono tabular-nums text-sm font-bold ${
-                          isTurn ? 'text-[#92400E] dark:text-amber-300' : 'text-[#231B15] dark:text-[#F3ECE1]'
-                        }`}
-                      >
-                        {entry.initiative}
-                      </span>
-                      {canControlTurns && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateInitiativeScore(entry.id, entry.initiative + 1)
-                          }
-                          aria-label={`Increase initiative for ${entry.characterName}`}
-                          className="gba-btn w-8 h-8 bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] inline-flex items-center justify-center cursor-pointer"
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[11px] text-[#6D5848] dark:text-[#A89786] mr-0.5">Init</span>
+                        {canControlTurns && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateInitiativeScore(entry.id, entry.initiative - 1)
+                            }
+                            aria-label={`Decrease initiative for ${entry.characterName}`}
+                            className="gba-btn w-8 h-8 bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <span
+                          className={`min-w-[28px] text-center font-mono tabular-nums text-sm font-bold ${
+                            isTurn ? 'text-[#92400E] dark:text-amber-300' : 'text-[#231B15] dark:text-[#F3ECE1]'
+                          }`}
                         >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                          {entry.initiative}
+                        </span>
+                        {canControlTurns && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateInitiativeScore(entry.id, entry.initiative + 1)
+                            }
+                            aria-label={`Increase initiative for ${entry.characterName}`}
+                            className="gba-btn w-8 h-8 bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>

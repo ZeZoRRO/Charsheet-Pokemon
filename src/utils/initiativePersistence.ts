@@ -51,28 +51,35 @@ export function sanitizeDeployedPokemonList(
             typeof (item as DeployedPokemonSummary).name === 'string'
         )
     )
-    .map((item) => ({
-      id: item.id,
-      name: item.name,
-      species: typeof item.species === 'string' ? item.species : item.name,
-      avatarUrl: typeof item.avatarUrl === 'string' ? item.avatarUrl : undefined,
-      hpCurrent: Math.max(
+    .map((item) => {
+      const cleanTempHp = Math.max(
         0,
-        Math.floor(Number.isFinite(Number(item.hpCurrent)) ? Number(item.hpCurrent) : 0)
-      ),
-      hpMax: Math.max(
-        1,
-        Math.floor(Number.isFinite(Number(item.hpMax)) ? Number(item.hpMax) : 1)
-      ),
-      statusCondition:
-        typeof item.statusCondition === 'string' ? item.statusCondition : undefined,
-      profBonus:
-        typeof item.profBonus === 'number' && Number.isFinite(item.profBonus)
-          ? item.profBonus
-          : undefined,
-      linkedTokenName:
-        typeof item.linkedTokenName === 'string' ? item.linkedTokenName : undefined,
-    }));
+        Math.floor(Number.isFinite(Number(item.tempHp)) ? Number(item.tempHp) : 0)
+      );
+      return {
+        id: item.id,
+        name: item.name,
+        species: typeof item.species === 'string' ? item.species : item.name,
+        avatarUrl: typeof item.avatarUrl === 'string' ? item.avatarUrl : undefined,
+        hpCurrent: Math.max(
+          0,
+          Math.floor(Number.isFinite(Number(item.hpCurrent)) ? Number(item.hpCurrent) : 0)
+        ),
+        hpMax: Math.max(
+          1,
+          Math.floor(Number.isFinite(Number(item.hpMax)) ? Number(item.hpMax) : 1)
+        ),
+        ...(cleanTempHp > 0 ? { tempHp: cleanTempHp } : {}),
+        statusCondition:
+          typeof item.statusCondition === 'string' ? item.statusCondition : undefined,
+        profBonus:
+          typeof item.profBonus === 'number' && Number.isFinite(item.profBonus)
+            ? item.profBonus
+            : undefined,
+        linkedTokenName:
+          typeof item.linkedTokenName === 'string' ? item.linkedTokenName : undefined,
+      };
+    });
   return cleaned;
 }
 
@@ -93,21 +100,28 @@ export function sanitizeInitiativeEntries(
         )
     )
     .filter((item) => includeHidden || item.visibility === 'visible')
-    .map((item) => ({
-      ...item,
-      visibility: item.visibility === 'hidden' ? 'hidden' : 'visible',
-      avatarUrl: typeof item.avatarUrl === 'string' ? item.avatarUrl : undefined,
-      profBonus:
-        typeof item.profBonus === 'number' && Number.isFinite(item.profBonus)
-          ? item.profBonus
-          : undefined,
-      deployedPokemon: sanitizeDeployedPokemonList(item.deployedPokemon),
-      hasActed: Boolean(item.hasActed),
-      updatedAt:
-        typeof item.updatedAt === 'string'
-          ? item.updatedAt
-          : new Date().toISOString(),
-    }));
+    .map((item) => {
+      const cleanTempHp = Math.max(
+        0,
+        Math.floor(Number.isFinite(Number(item.tempHp)) ? Number(item.tempHp) : 0)
+      );
+      return {
+        ...item,
+        visibility: item.visibility === 'hidden' ? 'hidden' : 'visible',
+        tempHp: cleanTempHp > 0 ? cleanTempHp : undefined,
+        avatarUrl: typeof item.avatarUrl === 'string' ? item.avatarUrl : undefined,
+        profBonus:
+          typeof item.profBonus === 'number' && Number.isFinite(item.profBonus)
+            ? item.profBonus
+            : undefined,
+        deployedPokemon: sanitizeDeployedPokemonList(item.deployedPokemon),
+        hasActed: Boolean(item.hasActed),
+        updatedAt:
+          typeof item.updatedAt === 'string'
+            ? item.updatedAt
+            : new Date().toISOString(),
+      };
+    });
 }
 
 export function sanitizeInitiativeSyncState(
@@ -235,6 +249,7 @@ export function areInitiativeStatesEquivalent(
       ea.characterName !== eb.characterName ||
       Boolean(ea.hasActed) !== Boolean(eb.hasActed) ||
       ea.hpText !== eb.hpText ||
+      (ea.tempHp ?? 0) !== (eb.tempHp ?? 0) ||
       ea.ac !== eb.ac ||
       ea.profBonus !== eb.profBonus ||
       ea.avatarUrl !== eb.avatarUrl ||
