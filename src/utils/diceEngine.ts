@@ -1,4 +1,5 @@
 import {
+  AbilityKey,
   DieChip,
   PokemonType,
   RollCategory,
@@ -13,6 +14,7 @@ export interface RollRequest {
   characterName: string;
   label: string;
   category: RollCategory;
+  abilityKey?: AbilityKey;
   rollMode: RollMode;
   visibility: RollVisibility;
   rollerName: string;
@@ -30,6 +32,10 @@ export interface RollRequest {
   isCriticalDamage?: boolean;
   /** Natural d20 threshold for critical hits (default 20; e.g. 19 for Slash/Thunderbolt) */
   critThreshold?: number;
+  /** Burn condition rule: roll all damage rolls twice and take the lower result */
+  rollDamageTwiceTakeLower?: boolean;
+  /** Explanatory status note attached to RollEntry */
+  statusNote?: string;
 }
 
 /**
@@ -507,6 +513,7 @@ export function executeRoll(req: RollRequest): RollEntry {
       characterName: req.characterName,
       label: req.label,
       category: req.category,
+      abilityKey: req.abilityKey,
       rollMode: effectiveRollMode,
       visibility: req.visibility,
       formula,
@@ -519,6 +526,7 @@ export function executeRoll(req: RollRequest): RollEntry {
       isFumble,
       moveType: req.moveType,
       dexMod: req.category === 'initiative' ? baseMod : undefined,
+      statusNote: req.statusNote,
       source: 'local',
     };
   }
@@ -551,22 +559,26 @@ export function executeRoll(req: RollRequest): RollEntry {
     };
   }
 
-  const diceRolls: number[] = [];
-  const dieChips: DieChip[] = [];
-  const segments: Array<{ sign: 1 | -1; text: string }> = [];
-  let diceSum = 0;
+  const evaluateAllTermsOnce = () => {
+    const rolls: number[] = [];
+    const chips: DieChip[] = [];
+    const segs: Array<{ sign: 1 | -1; text: string }> = [];
+    let diceSum = 0;
 
-  for (const term of parsed.terms) {
-    const doubleDice = Boolean(req.isCriticalDamage && term.sign === 1);
-    const evaluated = evaluateDiceTerm(term, doubleDice);
-    diceRolls.push(...evaluated.allRolls);
-    dieChips.push(...evaluated.chips);
-    diceSum += evaluated.sum;
-    segments.push({ sign: term.sign, text: evaluated.label });
-  }
+    for (const term of parsed.terms) {
+      const doubleDice = Boolean(req.isCriticalDamage && term.sign === 1);
+      const evaluated = evaluateDiceTerm(term, doubleDice);
+      rolls.push(...evaluated.allRolls);
+      chips.push(...evaluated.chips);
+      diceSum += evaluated.sum;
+      segs.push({ sign: term.sign, text: evaluated.label });
+    }
+    return { rolls, chips, segs, diceSum };
+  };
 
+  const modifierSegments: Array<{ sign: 1 | -1; text: string }> = [];
   if (parsed.flatBonus !== 0) {
-    segments.push({
+    modifierSegments.push({
       sign: parsed.flatBonus < 0 ? -1 : 1,
       text: String(Math.abs(parsed.flatBonus)),
     });
@@ -574,26 +586,23 @@ export function executeRoll(req: RollRequest): RollEntry {
 
   if (parts.length > 0) {
     for (const p of parts) {
-      segments.push({ sign: 1, text: p });
+      modifierSegments.push({ sign: 1, text: p });
     }
   } else if (baseMod !== 0) {
-    segments.push({
+    modifierSegments.push({
       sign: baseMod < 0 ? -1 : 1,
       text: String(Math.abs(baseMod)),
     });
   }
 
   if (customMod !== 0) {
-    segments.push({
+    modifierSegments.push({
       sign: 1,
       text: `Mod(${formatSignedModifier(customMod)})`,
     });
   }
 
   const combinedMod = baseMod + parsed.flatBonus + customMod;
-  const rawTotal = diceSum + combinedMod;
-  const total = req.category === 'damage' ? Math.max(0, rawTotal) : rawTotal;
-  const breakdown = `${joinSignedSegments(segments)} = ${total}`;
 
   const formulaParts = parsed.terms.map((t, i) => {
     const count = req.isCriticalDamage && t.sign === 1 ? t.count * 2 : t.count;
@@ -606,6 +615,57 @@ export function executeRoll(req: RollRequest): RollEntry {
     );
   }
   const formula = formulaParts.join(' ');
+
+  if (req.rollDamageTwiceTakeLower && req.category === 'damage') {
+    const run1 = evaluateAllTermsOnce();
+    const run2 = evaluateAllTermsOnce();
+    const total1 = Math.max(0, run1.diceSum + combinedMod);
+    const total2 = Math.max(0, run2.diceSum + combinedMod);
+    const keepFirst = total1 <= total2;
+    const total = keepFirst ? total1 : total2;
+    const chosenRun = keepFirst ? run1 : run2;
+    const droppedRun = keepFirst ? run2 : run1;
+
+    const dieChips: DieChip[] = [
+      ...chosenRun.chips,
+      ...droppedRun.chips.map((c) => ({ ...c, kept: false })),
+    ];
+    const diceRolls = [...run1.rolls, ...run2.rolls];
+    const chosenBreakdown = joinSignedSegments([...chosenRun.segs, ...modifierSegments]);
+    const breakdown = `BRN 2× Low: (${total1}, ${total2}) → ${total} · [${chosenBreakdown}]`;
+
+    return {
+      id: createId('roll'),
+      timestamp,
+      rollerName: req.rollerName,
+      ownerId: req.ownerId,
+      characterId: req.characterId,
+      characterName: req.characterName,
+      label: req.isCriticalDamage ? `${req.label} (CRIT 2×)` : req.label,
+      category: req.category,
+      abilityKey: req.abilityKey,
+      rollMode: 'normal',
+      visibility: req.visibility,
+      formula,
+      diceRolls,
+      dieChips,
+      total,
+      breakdown,
+      isCrit: Boolean(req.isCriticalDamage),
+      isFumble: false,
+      moveType: req.moveType,
+      statusNote: req.statusNote,
+      source: 'local',
+    };
+  }
+
+  const singleRun = evaluateAllTermsOnce();
+  const diceRolls = singleRun.rolls;
+  const dieChips = singleRun.chips;
+  const segments = [...singleRun.segs, ...modifierSegments];
+  const rawTotal = singleRun.diceSum + combinedMod;
+  const total = req.category === 'damage' ? Math.max(0, rawTotal) : rawTotal;
+  const breakdown = `${joinSignedSegments(segments)} = ${total}`;
 
   // Detect nat 20 / nat 1 when a custom roll contains a single kept d20
   const keptD20s = dieChips.filter((c) => c.kept && c.sides === 20);
@@ -620,6 +680,7 @@ export function executeRoll(req: RollRequest): RollEntry {
     characterName: req.characterName,
     label: req.isCriticalDamage ? `${req.label} (CRIT 2×)` : req.label,
     category: req.category,
+    abilityKey: req.abilityKey,
     rollMode: 'normal',
     visibility: req.visibility,
     formula,
@@ -631,6 +692,7 @@ export function executeRoll(req: RollRequest): RollEntry {
     isCrit: Boolean(req.isCriticalDamage) || singleKeptD20 === 20,
     isFumble: singleKeptD20 === 1,
     moveType: req.moveType,
+    statusNote: req.statusNote,
     source: 'local',
   };
 }

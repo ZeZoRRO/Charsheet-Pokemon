@@ -19,6 +19,7 @@ import {
   formatSignedModifier,
   getAbilityModifier,
   getEffectiveMoveDamageDice,
+  getEndOfTurnStatusDamage,
   getMoveAttackBonus,
   getMoveDamageBonus,
   getPokemonArtworkUrl,
@@ -225,6 +226,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
       characterName: activeChar.name,
       label: `${ABILITY_LABELS[key].full} (${ABILITY_LABELS[key].short})`,
       category: 'ability',
+      abilityKey: key,
       modifier: mod,
       modifierParts: [`${ABILITY_LABELS[key].short}(${formatSignedModifier(mod)})`],
     });
@@ -247,6 +249,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
       characterName: activeChar.name,
       label: `${ABILITY_LABELS[key].full} (${ABILITY_LABELS[key].short})`,
       category: 'save',
+      abilityKey: key,
       modifier: totalMod,
       modifierParts: parts,
     });
@@ -274,6 +277,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
       characterName: activeChar.name,
       label: `${skill} (${ABILITY_LABELS[abilityKey].short})`,
       category: 'skill',
+      abilityKey,
       modifier: totalMod,
       modifierParts: parts,
     });
@@ -1019,32 +1023,34 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
             </div>
           </div>
 
-          {hasActiveStatus && (
-            <div
-              className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded border text-xs ${currentStatusMeta.badgeBg} ${currentStatusMeta.badgeText} ${currentStatusMeta.badgeBorder}`}
-            >
-              <span className="leading-snug">
-                <strong className="font-bold">{currentStatusMeta.label}:</strong>{' '}
-                {currentStatusMeta.endOfTurnDamage
-                  ? `Takes ${profBonus} ${currentStatusMeta.id === 'Burn' ? 'Fire' : 'Poison'} damage (Prof +${profBonus}) at end of turn · ${
-                      currentStatusMeta.id === 'Burn'
-                        ? 'Disadvantage on STR & melee attacks.'
-                        : 'Disadvantage on attacks & ability checks.'
-                    }`
-                  : currentStatusMeta.ruleSummary}
-              </span>
+          {hasActiveStatus && (() => {
+            const endTurnDmg = getEndOfTurnStatusDamage(
+              activeChar.statusCondition,
+              profBonus
+            );
+            return (
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded border text-xs ${currentStatusMeta.badgeBg} ${currentStatusMeta.badgeText} ${currentStatusMeta.badgeBorder}`}
+              >
+                <span className="leading-snug">
+                  <strong className="font-bold">{currentStatusMeta.label}:</strong>{' '}
+                  {endTurnDmg
+                    ? `Otomatis -${endTurnDmg.amount} ${endTurnDmg.damageType} HP saat End Turn · ${currentStatusMeta.ruleSummary}`
+                    : currentStatusMeta.ruleSummary}
+                </span>
 
-              {currentStatusMeta.endOfTurnDamage && (
-                <button
-                  type="button"
-                  onClick={() => adjustHp(activeChar.id, -profBonus)}
-                  className="gba-btn px-2.5 py-1 text-[11px] font-semibold bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F7F1E4] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  Apply -{profBonus} HP
-                </button>
-              )}
-            </div>
-          )}
+                {endTurnDmg && (
+                  <button
+                    type="button"
+                    onClick={() => adjustHp(activeChar.id, -endTurnDmg.amount)}
+                    className="gba-btn px-2.5 py-1 text-[11px] font-semibold bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F7F1E4] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Apply -{endTurnDmg.amount} HP
+                  </button>
+                )}
+              </div>
+            );
+          })()}
 
           {obrState.isAvailable && (
             <div className="pt-2 border-t border-[#E6DAC8] dark:border-[#3E342D] space-y-1.5">

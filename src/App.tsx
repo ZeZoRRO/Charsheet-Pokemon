@@ -321,7 +321,14 @@ export default function App() {
         {activeTab === 'sheet' && (
           <CharacterSheet onOpenImport={() => setShowImportModal(true)} />
         )}
-        {activeTab === 'initiative' && <InitiativeTable />}
+        {activeTab === 'initiative' && (
+          <InitiativeTable
+            onSelectPokemonSheet={(pokemonId) => {
+              useCharacterStore.getState().setActiveCharacter(pokemonId);
+              handleSelectTab('sheet');
+            }}
+          />
+        )}
         {activeTab === 'history' && <RollLogPanel isFullWidth />}
 
         {/* Desktop Docked Roll Log (hidden when dedicated full History tab is open) */}
@@ -388,6 +395,11 @@ export default function App() {
                       {rollDetail.critTag ? ` · ${rollDetail.critTag}` : ''}
                     </span>
                   </div>
+                  {latestRoll.statusNote && (
+                    <div className="mt-0.5 font-mono text-[10px] font-semibold text-[#92400E] dark:text-amber-300 truncate">
+                      {latestRoll.statusNote}
+                    </div>
+                  )}
                 </button>
                 <button
                   type="button"

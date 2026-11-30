@@ -1,4 +1,5 @@
 import {
+  DeployedPokemonSummary,
   InitiativeBackupPayload,
   InitiativeEntry,
   InitiativeSyncState,
@@ -17,6 +18,45 @@ export function parseTimestampMs(iso?: string | null): number {
   if (!iso || typeof iso !== 'string') return 0;
   const parsed = Date.parse(iso);
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export function sanitizeDeployedPokemonList(
+  raw: unknown
+): DeployedPokemonSummary[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned = raw
+    .filter(
+      (item): item is DeployedPokemonSummary =>
+        Boolean(
+          item &&
+            typeof item === 'object' &&
+            typeof (item as DeployedPokemonSummary).id === 'string' &&
+            typeof (item as DeployedPokemonSummary).name === 'string'
+        )
+    )
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      species: typeof item.species === 'string' ? item.species : item.name,
+      avatarUrl: typeof item.avatarUrl === 'string' ? item.avatarUrl : undefined,
+      hpCurrent: Math.max(
+        0,
+        Math.floor(Number.isFinite(Number(item.hpCurrent)) ? Number(item.hpCurrent) : 0)
+      ),
+      hpMax: Math.max(
+        1,
+        Math.floor(Number.isFinite(Number(item.hpMax)) ? Number(item.hpMax) : 1)
+      ),
+      statusCondition:
+        typeof item.statusCondition === 'string' ? item.statusCondition : undefined,
+      profBonus:
+        typeof item.profBonus === 'number' && Number.isFinite(item.profBonus)
+          ? item.profBonus
+          : undefined,
+      linkedTokenName:
+        typeof item.linkedTokenName === 'string' ? item.linkedTokenName : undefined,
+    }));
+  return cleaned;
 }
 
 export function sanitizeInitiativeEntries(
@@ -40,6 +80,11 @@ export function sanitizeInitiativeEntries(
       ...item,
       visibility: item.visibility === 'hidden' ? 'hidden' : 'visible',
       avatarUrl: typeof item.avatarUrl === 'string' ? item.avatarUrl : undefined,
+      profBonus:
+        typeof item.profBonus === 'number' && Number.isFinite(item.profBonus)
+          ? item.profBonus
+          : undefined,
+      deployedPokemon: sanitizeDeployedPokemonList(item.deployedPokemon),
       hasActed: Boolean(item.hasActed),
       updatedAt:
         typeof item.updatedAt === 'string'

@@ -32,15 +32,21 @@ import {
 } from '../utils/obrBridge';
 import {
   STATUS_CONDITIONS,
+  buildDeployedPokemonSummaries,
   formatSignedModifier,
   getAbilityModifier,
   getPokemonArtworkUrl,
+  getProficiencyBonus,
   getStatusConditionMeta,
   isStatusConditionActive,
   normalizeStatusCondition,
 } from '../utils/pokemon5eRules';
 import { InitiativeTurnStrip } from './InitiativeTurnStrip';
 import { PixelCursor, PokeballIcon } from './PokemonAccessories';
+
+interface InitiativeTableProps {
+  onSelectPokemonSheet?: (pokemonId: string) => void;
+}
 
 function parseHpRatio(
   hpText?: string
@@ -110,7 +116,7 @@ function TablePortrait({
   );
 }
 
-export function InitiativeTable() {
+export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) {
   const activeChar = useCharacterStore(selectActiveCharacter);
   const party = useCharacterStore((s) => s.party);
   const obrState = useCharacterStore((s) => s.obrState);
@@ -294,6 +300,11 @@ export function InitiativeTable() {
           hpText: `${party.trainer.hpCurrent}/${party.trainer.hpMax}`,
           ac: party.trainer.ac,
           avatarUrl: party.trainer.avatarUrl || entry.avatarUrl,
+          profBonus: getProficiencyBonus(
+            party.trainer.level,
+            party.trainer.proficiencyOverride
+          ),
+          deployedPokemon: buildDeployedPokemonSummaries(party.pokemon),
         };
       }
       const mon = party.pokemon.find((p) => p.id === entry.characterId);
@@ -303,6 +314,7 @@ export function InitiativeTable() {
           hpText: `${mon.hpCurrent}/${mon.hpMax}`,
           ac: mon.ac,
           statusCondition: mon.statusCondition,
+          profBonus: getProficiencyBonus(mon.level, mon.proficiencyOverride),
           avatarUrl:
             mon.avatarUrl || entry.avatarUrl || getPokemonArtworkUrl(mon.species),
         };
@@ -651,6 +663,34 @@ export function InitiativeTable() {
           );
         })()}
 
+        {activeTurnEntry &&
+          activeTurnEntry.characterId === 'trainer' &&
+          activeTurnEntry.deployedPokemon &&
+          activeTurnEntry.deployedPokemon.some((m) =>
+            isStatusConditionActive(m.statusCondition)
+          ) && (
+            <div className="space-y-1.5">
+              {activeTurnEntry.deployedPokemon
+                .filter((m) => isStatusConditionActive(m.statusCondition))
+                .map((mon) => {
+                  const st = getStatusConditionMeta(mon.statusCondition);
+                  return (
+                    <div
+                      key={mon.id}
+                      className={`px-3 py-1.5 rounded border text-xs flex flex-wrap items-center gap-1.5 ${st.badgeBg} ${st.badgeText} ${st.badgeBorder}`}
+                    >
+                      <span className="font-mono text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-white/75 dark:bg-black/30 border border-current/25">
+                        {st.shortCode}
+                      </span>
+                      <strong className="font-bold">{mon.name}</strong>
+                      <span>({st.label}):</span>
+                      <span className="leading-snug">{st.ruleSummary}</span>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+
         {/* Collapsible Add NPC / Wild Pokémon Form */}
         {showAddForm && (
           <form
@@ -980,6 +1020,85 @@ export function InitiativeTable() {
                       )}
                     </div>
                   )}
+
+                  {/* Row 2b: Linked-Token Pokémon Mini-Portraits for Trainer */}
+                  {entry.characterId === 'trainer' &&
+                    entry.deployedPokemon &&
+                    entry.deployedPokemon.length > 0 && (
+                      <div className="bg-[#F7F1E4]/80 dark:bg-[#171310] border border-[#E6DAC8] dark:border-[#3E342D] rounded-md px-2.5 py-2 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#6D5848] dark:text-[#A89786]">
+                            Pokémon di Arena ({entry.deployedPokemon.length})
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {entry.deployedPokemon.map((mon) => {
+                            const monHasStatus = isStatusConditionActive(mon.statusCondition);
+                            const monStatusMeta = getStatusConditionMeta(mon.statusCondition);
+                            const monFainted = mon.hpCurrent <= 0;
+                            const isLocalTrainer =
+                              !entry.isNpc &&
+                              (entry.ownerId === obrState.playerId ||
+                                entry.ownerId === 'local-player');
+                            const canJumpToSheet = Boolean(
+                              isLocalTrainer && onSelectPokemonSheet
+                            );
+
+                            const chipBody = (
+                              <>
+                                <TablePortrait
+                                  src={mon.avatarUrl || getPokemonArtworkUrl(mon.species)}
+                                  name={mon.name}
+                                  isTrainer={false}
+                                  isFainted={monFainted}
+                                  size="sm"
+                                />
+                                <div className="min-w-0 flex flex-col items-start leading-tight">
+                                  <span className="text-[11px] font-bold text-[#231B15] dark:text-[#F3ECE1] truncate max-w-[96px]">
+                                    {mon.name}
+                                  </span>
+                                  <span className="font-mono tabular-nums text-[10px] text-[#6D5848] dark:text-[#A89786]">
+                                    HP {mon.hpCurrent}/{mon.hpMax}
+                                  </span>
+                                </div>
+                                {monHasStatus && (
+                                  <span
+                                    title={monStatusMeta.ruleSummary}
+                                    className={`px-1 py-0.5 rounded border font-mono text-[9px] font-bold leading-none shrink-0 ${monStatusMeta.badgeBg} ${monStatusMeta.badgeText} ${monStatusMeta.badgeBorder}`}
+                                  >
+                                    {monStatusMeta.shortCode}
+                                  </span>
+                                )}
+                              </>
+                            );
+
+                            return canJumpToSheet ? (
+                              <button
+                                key={mon.id}
+                                type="button"
+                                onClick={() => onSelectPokemonSheet?.(mon.id)}
+                                title={`Buka sheet ${mon.name} (${mon.species})${
+                                  monHasStatus ? ` · ${monStatusMeta.label}` : ''
+                                }`}
+                                className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[#D5C2AE] dark:border-[#453A32] bg-[#FFFDF9] dark:bg-[#26211D] hover:border-[#B45309] dark:hover:border-amber-500 transition-colors cursor-pointer"
+                              >
+                                {chipBody}
+                              </button>
+                            ) : (
+                              <div
+                                key={mon.id}
+                                title={`${mon.name} (${mon.species}) · HP ${mon.hpCurrent}/${mon.hpMax}${
+                                  monHasStatus ? ` · ${monStatusMeta.label}` : ''
+                                }`}
+                                className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[#D5C2AE] dark:border-[#453A32] bg-[#FFFDF9] dark:bg-[#26211D]"
+                              >
+                                {chipBody}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                   {/* Row 3: Status Condition & Initiative Score Controls */}
                   <div className="pt-2 border-t border-[#EFE5D6] dark:border-[#362D27] flex flex-wrap items-center justify-between gap-2">

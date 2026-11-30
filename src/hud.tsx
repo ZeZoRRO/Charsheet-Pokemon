@@ -26,55 +26,10 @@ import {
   syncInitiativeToObr,
   syncPlayerInitiativeBackupToObr,
 } from './utils/obrBridge';
+import { advanceInitiativeTurnWithStatusEffects } from './utils/pokemon5eRules';
 import { useTheme } from './utils/theme';
 
 const HUD_DISMISSED_SESSION_KEY = 'pokemon5e-hud-dismissed-session';
-
-function computeNextEndTurnState(current: InitiativeSyncState): InitiativeSyncState {
-  const now = new Date().toISOString();
-  const count = current.entries.length;
-  if (count === 0) return current;
-
-  const updatedEntries = current.entries.map((entry, idx) =>
-    idx === current.turnIndex ? { ...entry, hasActed: true, updatedAt: now } : entry
-  );
-
-  let nextIdx = -1;
-  for (let offset = 1; offset <= count; offset += 1) {
-    const candidateIdx = (current.turnIndex + offset) % count;
-    if (!updatedEntries[candidateIdx].hasActed) {
-      nextIdx = candidateIdx;
-      break;
-    }
-  }
-
-  if (nextIdx === -1) {
-    return {
-      entries: updatedEntries.map((entry) => ({
-        ...entry,
-        hasActed: false,
-        updatedAt: now,
-      })),
-      turnIndex: 0,
-      round: current.round + 1,
-      updatedAt: now,
-    };
-  }
-
-  const wrappedRound = nextIdx <= current.turnIndex;
-  return {
-    entries: wrappedRound
-      ? updatedEntries.map((entry) => ({
-          ...entry,
-          hasActed: false,
-          updatedAt: now,
-        }))
-      : updatedEntries,
-    turnIndex: nextIdx,
-    round: wrappedRound ? current.round + 1 : current.round,
-    updatedAt: now,
-  };
-}
 
 function FloatingHudApp() {
   useTheme();
@@ -253,8 +208,17 @@ function FloatingHudApp() {
   }, []);
 
   const handleEndTurn = () => {
-    const next = computeNextEndTurnState(initState);
-    void publishState(next);
+    const { nextState, damageEvents } = advanceInitiativeTurnWithStatusEffects(initState);
+    void publishState(nextState);
+    if (damageEvents.length > 0 && OBR.isAvailable && OBR.isReady) {
+      const summary = damageEvents
+        .map(
+          (ev) =>
+            `${ev.characterName} -${ev.amount} HP (${ev.statusShortCode} ${ev.damageType}: ${ev.hpBefore}→${ev.hpAfter})`
+        )
+        .join(' · ');
+      void OBR.notification.show(`Status End Turn: ${summary}`, 'INFO');
+    }
   };
 
   const handleSelectTurn = (index: number) => {

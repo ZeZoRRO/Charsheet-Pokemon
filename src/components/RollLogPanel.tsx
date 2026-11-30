@@ -214,6 +214,7 @@ export function RollLogPanel({
         characterName: roll.characterName,
         label: roll.label,
         category: roll.category,
+        abilityKey: roll.abilityKey,
         modifier: mod,
         moveType: roll.moveType,
       });
@@ -295,6 +296,12 @@ export function RollLogPanel({
                   </span>
                 )}
               </div>
+
+              {roll.statusNote && (
+                <div className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded border border-[#D97706]/50 dark:border-amber-600/60 bg-amber-50 dark:bg-amber-950/55 font-mono text-[10px] font-semibold text-[#92400E] dark:text-amber-300 leading-tight">
+                  {roll.statusNote}
+                </div>
+              )}
             </div>
 
             <div

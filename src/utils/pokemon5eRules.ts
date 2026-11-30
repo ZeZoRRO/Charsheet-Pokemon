@@ -2,6 +2,9 @@ import {
   AbilityKey,
   AbilityScores,
   DamageLevelTier,
+  DeployedPokemonSummary,
+  InitiativeEntry,
+  InitiativeSyncState,
   Move,
   PartyWorkspace,
   PokemonSheet,
@@ -9,6 +12,7 @@ import {
   PokemonType,
   RollCategory,
   RollEntry,
+  RollMode,
   SavingThrowProficiencies,
   SkillName,
   SkillProficiencies,
@@ -118,7 +122,8 @@ export function formatRollNotificationMessage(roll: RollEntry): string {
 
   const detail = formatCompactRollDetail(roll);
   const tagSuffix = detail.critTag ? ` [${detail.critTag}]` : '';
-  return `${prefix}${who} · ${actionLabel} · ${detail.diceSummary} → ${roll.total}${tagSuffix}`;
+  const statusSuffix = roll.statusNote ? ` · [${roll.statusNote}]` : '';
+  return `${prefix}${who} · ${actionLabel} · ${detail.diceSummary} → ${roll.total}${tagSuffix}${statusSuffix}`;
 }
 
 export const ABILITY_KEYS: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -1046,6 +1051,9 @@ export interface StatusConditionMeta {
   solidBg: string;
   solidText: string;
   endOfTurnDamage: boolean;
+  endOfTurnDamageMultiplier: 0 | 1 | 2;
+  damageTypeLabel?: 'Fire' | 'Poison';
+  isIncapacitated?: boolean;
   ruleSummary: string;
 }
 
@@ -1062,6 +1070,7 @@ export const STATUS_CONDITIONS: StatusConditionMeta[] = [
     solidBg: 'bg-[#1F6A44]',
     solidText: 'text-white',
     endOfTurnDamage: false,
+    endOfTurnDamageMultiplier: 0,
     ruleSummary: 'No active status condition.',
   },
   {
@@ -1076,8 +1085,10 @@ export const STATUS_CONDITIONS: StatusConditionMeta[] = [
     solidBg: 'bg-[#C2410C]',
     solidText: 'text-white',
     endOfTurnDamage: true,
+    endOfTurnDamageMultiplier: 1,
+    damageTypeLabel: 'Fire',
     ruleSummary:
-      'Takes Fire damage equal to Proficiency Bonus at the end of its turn · Disadvantage on STR & melee attack rolls.',
+      'Roll all damage rolls twice and take the lower result · Takes Fire damage equal to Proficiency Bonus at end of turn.',
   },
   {
     id: 'Paralysis',
@@ -1091,8 +1102,9 @@ export const STATUS_CONDITIONS: StatusConditionMeta[] = [
     solidBg: 'bg-[#A16207]',
     solidText: 'text-white',
     endOfTurnDamage: false,
+    endOfTurnDamageMultiplier: 0,
     ruleSummary:
-      'Speed halved · Disadvantage on DEX saves · Roll 1d4 before acting (on 1, paralyzed and cannot take actions).',
+      'Speed halved · Disadvantage on STR & DEX saves · Roll 1d4 at start of turn (on 1, incapacitated & restrained until next turn).',
   },
   {
     id: 'Poison',
@@ -1106,8 +1118,27 @@ export const STATUS_CONDITIONS: StatusConditionMeta[] = [
     solidBg: 'bg-[#7E22CE]',
     solidText: 'text-white',
     endOfTurnDamage: true,
+    endOfTurnDamageMultiplier: 1,
+    damageTypeLabel: 'Poison',
     ruleSummary:
-      'Takes Poison damage equal to Proficiency Bonus at the end of its turn · Disadvantage on attack rolls & ability checks.',
+      'Disadvantage on ability checks & attack rolls · Takes Poison damage equal to Proficiency Bonus at end of turn.',
+  },
+  {
+    id: 'Badly Poisoned',
+    label: 'Badly Poisoned',
+    shortCode: 'TOX',
+    hex: '#7C3AED',
+    solidHex: '#581C87',
+    badgeBg: 'bg-fuchsia-50 dark:bg-fuchsia-950/60',
+    badgeText: 'text-fuchsia-900 dark:text-fuchsia-300',
+    badgeBorder: 'border-fuchsia-300 dark:border-fuchsia-700/70',
+    solidBg: 'bg-[#6B21A8]',
+    solidText: 'text-white',
+    endOfTurnDamage: true,
+    endOfTurnDamageMultiplier: 2,
+    damageTypeLabel: 'Poison',
+    ruleSummary:
+      'Disadvantage on ability checks & attack rolls · Takes Poison damage equal to 2× Proficiency Bonus at end of turn.',
   },
   {
     id: 'Sleep',
@@ -1121,8 +1152,10 @@ export const STATUS_CONDITIONS: StatusConditionMeta[] = [
     solidBg: 'bg-[#4338CA]',
     solidText: 'text-white',
     endOfTurnDamage: false,
+    endOfTurnDamageMultiplier: 0,
+    isIncapacitated: true,
     ruleSummary:
-      'Incapacitated & unable to move or act · Automatically wakes on taking damage or succeeding a save.',
+      'Incapacitated & restrained · Disadvantage on all saving throws · Lasts 3 rounds; roll d20 (11+) at end of turn or when moved to wake.',
   },
   {
     id: 'Frozen',
@@ -1136,8 +1169,10 @@ export const STATUS_CONDITIONS: StatusConditionMeta[] = [
     solidBg: 'bg-[#0369A1]',
     solidText: 'text-white',
     endOfTurnDamage: false,
+    endOfTurnDamageMultiplier: 0,
+    isIncapacitated: true,
     ruleSummary:
-      'Incapacitated & speed becomes 0 · Thaws on taking Fire damage or succeeding a STR check.',
+      'Incapacitated & restrained · Ends on Fire damage or end-of-turn STR save (DC 10 + source Prof).',
   },
   {
     id: 'Confused',
@@ -1151,8 +1186,25 @@ export const STATUS_CONDITIONS: StatusConditionMeta[] = [
     solidBg: 'bg-[#BE185D]',
     solidText: 'text-white',
     endOfTurnDamage: false,
+    endOfTurnDamageMultiplier: 0,
     ruleSummary:
-      'Roll 1d8 at start of turn to determine erratic movement/action; ends on a save or after duration.',
+      'No reactions (3 rounds) · Start of turn roll 1d8 (1: Struggle self, 2: Struggle nearest, 3: no move/action, 4–7: act normally, 8: ends).',
+  },
+  {
+    id: 'Flinched',
+    label: 'Flinched',
+    shortCode: 'FLN',
+    hex: '#B45309',
+    solidHex: '#92400E',
+    badgeBg: 'bg-yellow-50 dark:bg-yellow-950/60',
+    badgeText: 'text-yellow-900 dark:text-yellow-300',
+    badgeBorder: 'border-yellow-400 dark:border-yellow-700/70',
+    solidBg: 'bg-[#92400E]',
+    solidText: 'text-white',
+    endOfTurnDamage: false,
+    endOfTurnDamageMultiplier: 0,
+    ruleSummary:
+      'Disadvantage on all attack rolls, ability checks & saving throws until end of next turn · Targets gain advantage on saves against its moves.',
   },
 ];
 
@@ -1169,10 +1221,20 @@ export function normalizeStatusCondition(
   }
   if (cleaned.includes('burn') || cleaned === 'brn') return 'Burn';
   if (cleaned.includes('para') || cleaned === 'par') return 'Paralysis';
-  if (cleaned.includes('poison') || cleaned === 'psn' || cleaned === 'tox') return 'Poison';
+  if (
+    cleaned.includes('badly poison') ||
+    cleaned.includes('badly_poison') ||
+    cleaned.includes('badly-poison') ||
+    cleaned.includes('toxic') ||
+    cleaned === 'tox'
+  ) {
+    return 'Badly Poisoned';
+  }
+  if (cleaned.includes('poison') || cleaned === 'psn') return 'Poison';
   if (cleaned.includes('sleep') || cleaned.includes('asleep') || cleaned === 'slp') return 'Sleep';
   if (cleaned.includes('froz') || cleaned.includes('freez') || cleaned === 'frz') return 'Frozen';
   if (cleaned.includes('confus') || cleaned === 'cnf') return 'Confused';
+  if (cleaned.includes('flinch') || cleaned === 'fln') return 'Flinched';
   return 'Healthy';
 }
 
@@ -1189,4 +1251,404 @@ export function getStatusConditionMeta(
 export function isStatusConditionActive(raw?: string | null): boolean {
   return normalizeStatusCondition(raw) !== 'Healthy';
 }
+
+export interface EvaluatedStatusRollEffect {
+  effectiveRollMode: RollMode;
+  statusImposesDisadvantage: boolean;
+  rollDamageTwiceTakeLower: boolean;
+  statusReason: string;
+  statusMeta: StatusConditionMeta;
+}
+
+export function evaluateStatusRollEffect(
+  statusRaw: string | null | undefined,
+  category: RollCategory,
+  abilityKey: AbilityKey | undefined,
+  manualRollMode: RollMode
+): EvaluatedStatusRollEffect {
+  const statusMeta = getStatusConditionMeta(statusRaw);
+  let statusImposesDisadvantage = false;
+  let rollDamageTwiceTakeLower = false;
+  let statusReason = '';
+
+  switch (statusMeta.id) {
+    case 'Burn':
+      if (category === 'damage') {
+        rollDamageTwiceTakeLower = true;
+        statusReason = 'BRN: Damage 2× ambil terendah';
+      }
+      break;
+    case 'Poison':
+    case 'Badly Poisoned':
+      if (category === 'attack' || category === 'ability' || category === 'skill') {
+        statusImposesDisadvantage = true;
+        statusReason = `${statusMeta.shortCode}: Disadvantage (${
+          category === 'attack' ? 'Attack' : category === 'skill' ? 'Skill Check' : 'Ability Check'
+        })`;
+      }
+      break;
+    case 'Paralysis':
+      if (category === 'save' && (abilityKey === 'str' || abilityKey === 'dex')) {
+        statusImposesDisadvantage = true;
+        statusReason = `PAR: Disadvantage (${abilityKey.toUpperCase()} Save)`;
+      }
+      break;
+    case 'Sleep':
+      if (category === 'save') {
+        statusImposesDisadvantage = true;
+        statusReason = 'SLP: Disadvantage (Saving Throw)';
+      }
+      break;
+    case 'Flinched':
+      if (
+        category === 'attack' ||
+        category === 'ability' ||
+        category === 'skill' ||
+        category === 'save'
+      ) {
+        statusImposesDisadvantage = true;
+        statusReason = 'FLN: Disadvantage';
+      }
+      break;
+    default:
+      break;
+  }
+
+  let effectiveRollMode: RollMode = manualRollMode;
+  if (statusImposesDisadvantage) {
+    if (manualRollMode === 'advantage') {
+      effectiveRollMode = 'normal';
+      statusReason = `${statusReason} (batal dgn ADV → Normal)`;
+    } else {
+      effectiveRollMode = 'disadvantage';
+    }
+  }
+
+  return {
+    effectiveRollMode,
+    statusImposesDisadvantage,
+    rollDamageTwiceTakeLower,
+    statusReason,
+    statusMeta,
+  };
+}
+
+export interface EndOfTurnStatusDamageInfo {
+  amount: number;
+  damageType: 'Fire' | 'Poison';
+  statusMeta: StatusConditionMeta;
+}
+
+export function getEndOfTurnStatusDamage(
+  statusRaw?: string | null,
+  profBonus = 2
+): EndOfTurnStatusDamageInfo | null {
+  const statusMeta = getStatusConditionMeta(statusRaw);
+  if (
+    !statusMeta.endOfTurnDamage ||
+    statusMeta.endOfTurnDamageMultiplier <= 0 ||
+    !statusMeta.damageTypeLabel
+  ) {
+    return null;
+  }
+  const safeProf = Math.max(1, Math.floor(Number.isFinite(profBonus) ? profBonus : 2));
+  return {
+    amount: safeProf * statusMeta.endOfTurnDamageMultiplier,
+    damageType: statusMeta.damageTypeLabel,
+    statusMeta,
+  };
+}
+
+export interface StatusActionWarning {
+  title: string;
+  detail: string;
+  isIncapacitated: boolean;
+  meta: StatusConditionMeta;
+}
+
+export function getStatusActionWarning(
+  statusRaw?: string | null
+): StatusActionWarning | null {
+  if (!isStatusConditionActive(statusRaw)) return null;
+  const meta = getStatusConditionMeta(statusRaw);
+
+  switch (meta.id) {
+    case 'Sleep':
+      return {
+        title: 'Pokémon Tertidur · Incapacitated & Restrained',
+        detail:
+          'Sesuai aturan poke5e, Pokémon tidak bisa Action/Reaction (Speed 0) dan terkena Disadvantage pada semua Saving Throw. Tombol Move tetap aktif jika perlu override manual.',
+        isIncapacitated: true,
+        meta,
+      };
+    case 'Frozen':
+      return {
+        title: 'Pokémon Membeku · Incapacitated & Restrained',
+        detail:
+          'Sesuai aturan poke5e, Pokémon tidak bisa Action/Reaction (Speed 0) hingga mencair oleh Fire damage atau lolos STR Save akhir giliran. Tombol Move tetap aktif untuk override manual.',
+        isIncapacitated: true,
+        meta,
+      };
+    case 'Paralysis':
+      return {
+        title: 'Pokémon Paralysis (PAR)',
+        detail:
+          'Speed menjadi setengah & STR/DEX Save otomatis Disadvantage. Roll 1d4 di awal giliran (jika hasil 1, menjadi Incapacitated & Restrained).',
+        isIncapacitated: false,
+        meta,
+      };
+    case 'Confused':
+      return {
+        title: 'Pokémon Confused (CNF)',
+        detail:
+          'Tidak dapat menggunakan Reaction (3 ronde). Roll 1d8 di awal giliran (1: Struggle diri sendiri, 2: Struggle terdekat, 3: tidak bertindak, 4–7: normal, 8: sembuh).',
+        isIncapacitated: false,
+        meta,
+      };
+    case 'Burn':
+      return {
+        title: 'Pokémon Burn (BRN)',
+        detail:
+          'Semua Damage Roll otomatis di-roll 2× dan diambil hasil terendah. Fire damage sebesar Proficiency Bonus otomatis diterapkan saat End Turn.',
+        isIncapacitated: false,
+        meta,
+      };
+    case 'Poison':
+    case 'Badly Poisoned':
+      return {
+        title: `${meta.label} (${meta.shortCode}) Aktif`,
+        detail: `Attack Roll dan Ability/Skill Check otomatis Disadvantage. Poison damage sebesar ${
+          meta.endOfTurnDamageMultiplier === 2 ? '2× Proficiency Bonus' : 'Proficiency Bonus'
+        } otomatis diterapkan saat End Turn.`,
+        isIncapacitated: false,
+        meta,
+      };
+    case 'Flinched':
+      return {
+        title: 'Pokémon Flinched (FLN)',
+        detail:
+          'Attack Roll, Ability/Skill Check, dan Saving Throw otomatis Disadvantage hingga akhir giliran berikutnya.',
+        isIncapacitated: false,
+        meta,
+      };
+    default:
+      return null;
+  }
+}
+
+export function buildDeployedPokemonSummaries(
+  pokemonList: PokemonSheet[]
+): DeployedPokemonSummary[] {
+  return pokemonList
+    .filter((p) => Boolean(p.linkedTokenId))
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      species: p.species,
+      avatarUrl: p.avatarUrl || getPokemonArtworkUrl(p.species),
+      hpCurrent: Math.max(0, Math.floor(p.hpCurrent || 0)),
+      hpMax: Math.max(1, Math.floor(p.hpMax || 1)),
+      statusCondition: p.statusCondition,
+      profBonus: getProficiencyBonus(p.level, p.proficiencyOverride),
+      linkedTokenName: p.linkedTokenName,
+    }));
+}
+
+export interface EndTurnDamageEvent {
+  ownerId: string;
+  characterId: string;
+  characterName: string;
+  statusLabel: PokemonStatusCondition;
+  statusShortCode: string;
+  damageType: 'Fire' | 'Poison';
+  amount: number;
+  hpBefore: number;
+  hpAfter: number;
+  hpMax: number;
+}
+
+function parseEntryHpPair(hpText?: string): { current: number; max: number } | null {
+  if (!hpText) return null;
+  const match = hpText.match(/(-?\d+)\s*\/\s*(\d+)/);
+  if (!match) return null;
+  const current = parseInt(match[1], 10);
+  const max = parseInt(match[2], 10);
+  if (Number.isNaN(current) || Number.isNaN(max) || max <= 0) return null;
+  return { current, max };
+}
+
+export function advanceInitiativeTurnWithStatusEffects(
+  current: InitiativeSyncState
+): { nextState: InitiativeSyncState; damageEvents: EndTurnDamageEvent[] } {
+  const count = current.entries.length;
+  if (count === 0) {
+    return { nextState: current, damageEvents: [] };
+  }
+
+  const now = new Date().toISOString();
+  const safeTurnIdx = Math.max(0, Math.min(current.turnIndex, count - 1));
+  const endingEntry = current.entries[safeTurnIdx];
+  const damageEvents: EndTurnDamageEvent[] = [];
+  const hpChangesByCharKey = new Map<string, number>();
+
+  // 1. Direct end-of-turn damage on the ending combatant (e.g. standalone Pokémon/NPC in Initiative)
+  let updatedEntries: InitiativeEntry[] = current.entries.map((entry, idx) => {
+    if (idx !== safeTurnIdx) return entry;
+
+    let nextHpText = entry.hpText;
+    const directDmg = getEndOfTurnStatusDamage(
+      entry.statusCondition,
+      entry.profBonus ?? 2
+    );
+    const parsedHp = parseEntryHpPair(entry.hpText);
+    if (directDmg && parsedHp && parsedHp.current > 0) {
+      const hpAfter = Math.max(0, parsedHp.current - directDmg.amount);
+      nextHpText = `${hpAfter}/${parsedHp.max}`;
+      damageEvents.push({
+        ownerId: entry.ownerId,
+        characterId: entry.characterId,
+        characterName: entry.characterName,
+        statusLabel: directDmg.statusMeta.id,
+        statusShortCode: directDmg.statusMeta.shortCode,
+        damageType: directDmg.damageType,
+        amount: directDmg.amount,
+        hpBefore: parsedHp.current,
+        hpAfter,
+        hpMax: parsedHp.max,
+      });
+      if (!entry.isNpc) {
+        hpChangesByCharKey.set(`${entry.ownerId}::${entry.characterId}`, hpAfter);
+      }
+    }
+
+    // 2. If ending combatant is a Trainer with linked deployed Pokémon, apply end-of-turn damage
+    //    to deployed Pokémon that do not have their own separate non-NPC Initiative entry.
+    let nextDeployed = entry.deployedPokemon;
+    if (
+      entry.characterId === 'trainer' &&
+      Array.isArray(entry.deployedPokemon) &&
+      entry.deployedPokemon.length > 0
+    ) {
+      const representedIds = new Set(
+        current.entries
+          .filter(
+            (other) =>
+              !other.isNpc &&
+              other.ownerId === entry.ownerId &&
+              other.characterId !== 'trainer'
+          )
+          .map((other) => other.characterId)
+      );
+
+      nextDeployed = entry.deployedPokemon.map((mon) => {
+        if (representedIds.has(mon.id) || mon.hpCurrent <= 0) {
+          return mon;
+        }
+        const monDmg = getEndOfTurnStatusDamage(
+          mon.statusCondition,
+          mon.profBonus ?? entry.profBonus ?? 2
+        );
+        if (!monDmg) return mon;
+
+        const hpBefore = Math.max(0, Math.floor(mon.hpCurrent));
+        const hpMax = Math.max(1, Math.floor(mon.hpMax));
+        const hpAfter = Math.max(0, hpBefore - monDmg.amount);
+        damageEvents.push({
+          ownerId: entry.ownerId,
+          characterId: mon.id,
+          characterName: mon.name,
+          statusLabel: monDmg.statusMeta.id,
+          statusShortCode: monDmg.statusMeta.shortCode,
+          damageType: monDmg.damageType,
+          amount: monDmg.amount,
+          hpBefore,
+          hpAfter,
+          hpMax,
+        });
+        hpChangesByCharKey.set(`${entry.ownerId}::${mon.id}`, hpAfter);
+        return {
+          ...mon,
+          hpCurrent: hpAfter,
+        };
+      });
+    }
+
+    return {
+      ...entry,
+      hpText: nextHpText,
+      deployedPokemon: nextDeployed,
+      hasActed: true,
+      updatedAt: now,
+    };
+  });
+
+  // 3. Mirror any direct Pokémon HP change back into the same owner's Trainer deployedPokemon snapshot
+  if (endingEntry && !endingEntry.isNpc && endingEntry.characterId !== 'trainer') {
+    const newHp = hpChangesByCharKey.get(
+      `${endingEntry.ownerId}::${endingEntry.characterId}`
+    );
+    if (typeof newHp === 'number') {
+      updatedEntries = updatedEntries.map((entry) => {
+        if (
+          entry.characterId === 'trainer' &&
+          entry.ownerId === endingEntry.ownerId &&
+          Array.isArray(entry.deployedPokemon)
+        ) {
+          return {
+            ...entry,
+            deployedPokemon: entry.deployedPokemon.map((mon) =>
+              mon.id === endingEntry.characterId ? { ...mon, hpCurrent: newHp } : mon
+            ),
+            updatedAt: now,
+          };
+        }
+        return entry;
+      });
+    }
+  }
+
+  // 4. Advance turn pointer & round wrap
+  let nextIdx = -1;
+  for (let offset = 1; offset <= count; offset += 1) {
+    const candidateIdx = (safeTurnIdx + offset) % count;
+    if (!updatedEntries[candidateIdx].hasActed) {
+      nextIdx = candidateIdx;
+      break;
+    }
+  }
+
+  if (nextIdx === -1) {
+    return {
+      nextState: {
+        entries: updatedEntries.map((entry) => ({
+          ...entry,
+          hasActed: false,
+          updatedAt: now,
+        })),
+        turnIndex: 0,
+        round: current.round + 1,
+        updatedAt: now,
+      },
+      damageEvents,
+    };
+  }
+
+  const wrappedRound = nextIdx <= safeTurnIdx;
+  return {
+    nextState: {
+      entries: wrappedRound
+        ? updatedEntries.map((entry) => ({
+            ...entry,
+            hasActed: false,
+            updatedAt: now,
+          }))
+        : updatedEntries,
+      turnIndex: nextIdx,
+      round: wrappedRound ? current.round + 1 : current.round,
+      updatedAt: now,
+    },
+    damageEvents,
+  };
+}
+
 

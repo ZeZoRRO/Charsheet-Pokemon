@@ -1,4 +1,4 @@
-import { Crosshair, Edit3, Flame, Minus, Plus, ShieldAlert, Sparkles, Trash2, Check, X } from 'lucide-react';
+import { AlertTriangle, Check, Crosshair, Edit3, Flame, Minus, Plus, ShieldAlert, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AbilityKey,
@@ -24,6 +24,7 @@ import {
   getMoveDamageBonus,
   getMoveSaveDc,
   getProficiencyBonus,
+  getStatusActionWarning,
   hasMoveStab,
 } from '../utils/pokemon5eRules';
 
@@ -208,6 +209,7 @@ export function MovesPanel({
   };
 
   const profBonus = getProficiencyBonus(pokemon.level, pokemon.proficiencyOverride);
+  const statusWarning = getStatusActionWarning(pokemon.statusCondition);
 
   return (
     <section className="space-y-2.5 min-w-0">
@@ -225,6 +227,28 @@ export function MovesPanel({
           <span>{showAddForm ? 'Close' : 'Add Move'}</span>
         </button>
       </div>
+
+      {statusWarning && (
+        <div
+          role="alert"
+          className={`rounded-lg border px-3 py-2 text-xs flex items-start gap-2 ${
+            statusWarning.isIncapacitated
+              ? 'bg-rose-50 dark:bg-rose-950/55 border-[#C62828] dark:border-red-500/80 text-[#991B1B] dark:text-red-200'
+              : `${statusWarning.meta.badgeBg} ${statusWarning.meta.badgeBorder} ${statusWarning.meta.badgeText}`
+          }`}
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-1.5 font-bold">
+              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/80 dark:bg-black/30 border border-current/25 uppercase">
+                {statusWarning.meta.shortCode}
+              </span>
+              <span>{statusWarning.title}</span>
+            </div>
+            <p className="leading-snug opacity-95">{statusWarning.detail}</p>
+          </div>
+        </div>
+      )}
 
       {showAddForm && (
         <form onSubmit={handleCreateMove} className="gba-panel p-4 space-y-3">

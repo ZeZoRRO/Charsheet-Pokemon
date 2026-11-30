@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { InitiativeEntry } from '../types/pokemon5e';
+import { DeployedPokemonSummary, InitiativeEntry } from '../types/pokemon5e';
 import { HudPlacement } from '../utils/obrBridge';
 import {
   getPokemonArtworkUrl,
@@ -122,6 +122,55 @@ function CombatantPortrait({
         </span>
       )}
     </div>
+  );
+}
+
+function DeployedPokemonMiniAvatar({
+  mon,
+  sizeClass = 'w-4 h-4 rounded-full',
+}: {
+  mon: DeployedPokemonSummary;
+  sizeClass?: string;
+}) {
+  const src = mon.avatarUrl?.trim() || getPokemonArtworkUrl(mon.species);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => {
+    setFailedSrc(null);
+  }, [src]);
+  const showImage = Boolean(src) && failedSrc !== src;
+  const isFainted = mon.hpCurrent <= 0;
+  const hasStatus = isStatusConditionActive(mon.statusCondition);
+  const statusMeta = getStatusConditionMeta(mon.statusCondition);
+
+  return (
+    <span
+      title={`${mon.name} (${mon.species}) · HP ${mon.hpCurrent}/${mon.hpMax}${
+        hasStatus ? ` · ${statusMeta.shortCode} (${statusMeta.label})` : ''
+      }`}
+      style={hasStatus ? { borderColor: statusMeta.hex } : undefined}
+      className={`relative inline-flex items-center justify-center ${sizeClass} overflow-hidden border bg-[#FFFDF9] dark:bg-[#26211D] shrink-0 shadow-xs ${
+        hasStatus
+          ? 'border-[1.5px]'
+          : 'border-[#CBB59D] dark:border-[#4A3E36]'
+      }`}
+    >
+      {showImage && src ? (
+        <img
+          src={src}
+          alt={mon.name}
+          referrerPolicy="no-referrer"
+          onError={() => setFailedSrc(src)}
+          className={`w-full h-full object-cover object-top select-none ${
+            isFainted ? 'grayscale opacity-50' : ''
+          }`}
+        />
+      ) : (
+        <PokeballIcon
+          variant={isFainted ? 'fainted' : 'poke'}
+          className="w-2.5 h-2.5"
+        />
+      )}
+    </span>
   );
 }
 
@@ -505,6 +554,22 @@ export function InitiativeTurnStrip({
                 ? 'NEXT'
                 : null;
 
+          const deployedPokemon =
+            entry.characterId === 'trainer' ? (entry.deployedPokemon ?? []) : [];
+          const hasDeployed = deployedPokemon.length > 0;
+          const visibleDeployed = deployedPokemon.slice(0, 2);
+          const extraDeployedCount = Math.max(0, deployedPokemon.length - visibleDeployed.length);
+          const deployedTooltip = hasDeployed
+            ? ` · Pokémon: ${deployedPokemon
+                .map((m) => {
+                  const st = isStatusConditionActive(m.statusCondition)
+                    ? ` [${getStatusConditionMeta(m.statusCondition).shortCode}]`
+                    : '';
+                  return `${m.name} (${m.hpCurrent}/${m.hpMax}${st})`;
+                })
+                .join(', ')}`
+            : '';
+
           return (
             <button
               key={`${entry.id}-${idx}`}
@@ -521,9 +586,15 @@ export function InitiativeTurnStrip({
                 entry.hpText ? ` · HP ${entry.hpText}` : ''
               }${entry.ac !== undefined ? ` · AC ${entry.ac}` : ''}${
                 hasStatus ? ` · ${statusMeta.label}` : ''
-              }${isActed ? ' · DONE' : ''}`}
+              }${isActed ? ' · DONE' : ''}${deployedTooltip}`}
               className={`group shrink-0 ${
-                compactCard ? 'w-[60px] sm:w-[66px]' : 'w-[68px] sm:w-[74px]'
+                compactCard
+                  ? hasDeployed
+                    ? 'w-[66px] sm:w-[72px]'
+                    : 'w-[60px] sm:w-[66px]'
+                  : hasDeployed
+                    ? 'w-[74px] sm:w-[82px]'
+                    : 'w-[68px] sm:w-[74px]'
               } rounded-lg border p-1 flex flex-col items-center gap-1 transition-all text-center ${
                 canReorderOrJump ? 'cursor-pointer' : 'cursor-default'
               } ${
@@ -534,49 +605,74 @@ export function InitiativeTurnStrip({
                     : 'bg-[#FFFDF9] dark:bg-[#26211D] border-[#D5C2AE] dark:border-[#453A32] hover:border-[#B45309] dark:hover:border-amber-500'
               }`}
             >
-              {/* Clean Square Portrait */}
-              <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-md overflow-hidden border border-[#CBB59D] dark:border-[#453A32] bg-[#F7F1E4] dark:bg-[#1E1A17] shrink-0">
-                <div className={`w-full h-full ${isActed ? 'opacity-65' : ''}`}>
-                  <CombatantPortrait entry={entry} isFainted={isFainted} compact />
+              {/* Clean Square Portrait (+ Linked Pokémon Mini Stack for Trainers) */}
+              <div className="flex items-center justify-center gap-0.5 shrink-0">
+                <div
+                  className={`relative ${
+                    hasDeployed
+                      ? 'w-9 h-9 sm:w-10 sm:h-10'
+                      : 'w-10 h-10 sm:w-11 sm:h-11'
+                  } rounded-md overflow-hidden border border-[#CBB59D] dark:border-[#453A32] bg-[#F7F1E4] dark:bg-[#1E1A17] shrink-0`}
+                >
+                  <div className={`w-full h-full ${isActed ? 'opacity-65' : ''}`}>
+                    <CombatantPortrait entry={entry} isFainted={isFainted} compact />
+                  </div>
+
+                  {entry.visibility === 'hidden' && (
+                    <div className="absolute top-0.5 left-0.5 rounded bg-[#F5F0FA]/95 dark:bg-[#241B30]/95 border border-[#7E22CE] dark:border-purple-500 p-[1px]">
+                      <Lock className="w-2 h-2 text-[#6B21A8] dark:text-purple-300" />
+                    </div>
+                  )}
+
+                  {hasStatus && (
+                    <div
+                      className={`absolute top-0.5 right-0.5 rounded px-1 py-[1px] font-mono text-[7px] font-bold leading-none border border-[#231B15]/30 ${statusMeta.solidBg} ${statusMeta.solidText}`}
+                    >
+                      {statusMeta.shortCode}
+                    </div>
+                  )}
+
+                  {roleTag && (
+                    <div
+                      className={`absolute inset-x-0 bottom-1 py-[1px] text-center ${
+                        roleTag === 'TURN'
+                          ? 'bg-[#C62828]/90'
+                          : roleTag === 'DONE'
+                            ? 'bg-[#231B15]/80'
+                            : 'bg-[#92400E]/85'
+                      }`}
+                    >
+                      <span className="font-mono text-[7px] font-bold tracking-wider text-[#FFFDF9] block leading-none">
+                        {roleTag}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Bottom HP Track */}
+                  <div className="absolute inset-x-0 bottom-0 h-1 bg-[#E7DAC9] dark:bg-[#3A312A]">
+                    <div
+                      className={`h-full ${hpColor} transition-all duration-150`}
+                      style={{ width: `${hp ? hp.pct : 100}%` }}
+                    />
+                  </div>
                 </div>
 
-                {entry.visibility === 'hidden' && (
-                  <div className="absolute top-0.5 left-0.5 rounded bg-[#F5F0FA]/95 dark:bg-[#241B30]/95 border border-[#7E22CE] dark:border-purple-500 p-[1px]">
-                    <Lock className="w-2 h-2 text-[#6B21A8] dark:text-purple-300" />
+                {hasDeployed && (
+                  <div className="flex flex-col items-center justify-center -space-y-0.5 shrink-0">
+                    {visibleDeployed.map((mon) => (
+                      <DeployedPokemonMiniAvatar
+                        key={mon.id}
+                        mon={mon}
+                        sizeClass="w-4 h-4 rounded-full"
+                      />
+                    ))}
+                    {extraDeployedCount > 0 && (
+                      <span className="font-mono text-[8px] font-bold leading-none px-1 py-[1px] rounded-full bg-[#EFE5D6] dark:bg-[#322B26] border border-[#CBB59D] dark:border-[#4A3E36] text-[#4B3B2E] dark:text-[#CFC1B2]">
+                        +{extraDeployedCount}
+                      </span>
+                    )}
                   </div>
                 )}
-
-                {hasStatus && (
-                  <div
-                    className={`absolute top-0.5 right-0.5 rounded px-1 py-[1px] font-mono text-[7px] font-bold leading-none border border-[#231B15]/30 ${statusMeta.solidBg} ${statusMeta.solidText}`}
-                  >
-                    {statusMeta.shortCode}
-                  </div>
-                )}
-
-                {roleTag && (
-                  <div
-                    className={`absolute inset-x-0 bottom-1 py-[1px] text-center ${
-                      roleTag === 'TURN'
-                        ? 'bg-[#C62828]/90'
-                        : roleTag === 'DONE'
-                          ? 'bg-[#231B15]/80'
-                          : 'bg-[#92400E]/85'
-                    }`}
-                  >
-                    <span className="font-mono text-[7px] font-bold tracking-wider text-[#FFFDF9] block leading-none">
-                      {roleTag}
-                    </span>
-                  </div>
-                )}
-
-                {/* Bottom HP Track */}
-                <div className="absolute inset-x-0 bottom-0 h-1 bg-[#E7DAC9] dark:bg-[#3A312A]">
-                  <div
-                    className={`h-full ${hpColor} transition-all duration-150`}
-                    style={{ width: `${hp ? hp.pct : 100}%` }}
-                  />
-                </div>
               </div>
 
               {/* Clean Non-Clipped Init + Name */}
@@ -828,6 +924,41 @@ export function InitiativeTurnStrip({
                       </span>
                     </div>
                   )}
+
+                  {entry.characterId === 'trainer' &&
+                    entry.deployedPokemon &&
+                    entry.deployedPokemon.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                        {entry.deployedPokemon.map((mon) => {
+                          const monHasStatus = isStatusConditionActive(mon.statusCondition);
+                          const monStatusMeta = getStatusConditionMeta(mon.statusCondition);
+                          return (
+                            <span
+                              key={mon.id}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F7F1E4] dark:bg-[#26211D] border border-[#D5C2AE] dark:border-[#3E342D] text-[10px]"
+                            >
+                              <DeployedPokemonMiniAvatar
+                                mon={mon}
+                                sizeClass="w-4 h-4 rounded-sm"
+                              />
+                              <span className="font-medium text-[#231B15] dark:text-[#F3ECE1] truncate max-w-[76px]">
+                                {mon.name}
+                              </span>
+                              <span className="font-mono tabular-nums text-[9px] text-[#6D5848] dark:text-[#A89786]">
+                                {mon.hpCurrent}/{mon.hpMax}
+                              </span>
+                              {monHasStatus && (
+                                <span
+                                  className={`px-1 rounded border font-mono text-[8px] font-bold leading-tight ${monStatusMeta.badgeBg} ${monStatusMeta.badgeText} ${monStatusMeta.badgeBorder}`}
+                                >
+                                  {monStatusMeta.shortCode}
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
                 </div>
 
                 <span

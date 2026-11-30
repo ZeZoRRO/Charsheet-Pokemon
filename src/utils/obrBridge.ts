@@ -6,7 +6,10 @@ import {
   ObrState,
   RollEntry,
 } from '../types/pokemon5e';
-import { sanitizeBackupPayload } from './initiativePersistence';
+import {
+  sanitizeBackupPayload,
+  sanitizeDeployedPokemonList,
+} from './initiativePersistence';
 import {
   formatRollNotificationMessage,
   getRollCategoryLabel,
@@ -94,6 +97,11 @@ export function extractRoomInitiative(
   ).map((item) => ({
     ...item,
     avatarUrl: typeof item.avatarUrl === 'string' ? item.avatarUrl : undefined,
+    profBonus:
+      typeof item.profBonus === 'number' && Number.isFinite(item.profBonus)
+        ? item.profBonus
+        : undefined,
+    deployedPokemon: sanitizeDeployedPokemonList(item.deployedPokemon),
     hasActed: Boolean(item.hasActed),
   }));
 
@@ -461,7 +469,7 @@ export function getHudDimensions(
     const idealWidth = 138 + visibleSlots * 64;
     return {
       width: Math.min(maxMobileWidth, Math.max(248, idealWidth)),
-      height: 112,
+      height: 124,
     };
   }
 
@@ -473,7 +481,7 @@ export function getHudDimensions(
   const idealDesktopWidth = 162 + visibleSlots * 70;
   return {
     width: Math.min(maxDesktopWidth, Math.max(264, idealDesktopWidth)),
-    height: 118,
+    height: 130,
   };
 }
 

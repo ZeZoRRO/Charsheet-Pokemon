@@ -102,9 +102,23 @@ export type PokemonStatusCondition =
   | 'Burn'
   | 'Paralysis'
   | 'Poison'
+  | 'Badly Poisoned'
   | 'Sleep'
   | 'Frozen'
-  | 'Confused';
+  | 'Confused'
+  | 'Flinched';
+
+export interface DeployedPokemonSummary {
+  id: string;
+  name: string;
+  species: string;
+  avatarUrl?: string;
+  hpCurrent: number;
+  hpMax: number;
+  statusCondition?: string;
+  profBonus?: number;
+  linkedTokenName?: string;
+}
 
 export interface PokemonSheet {
   id: string;
@@ -242,6 +256,7 @@ export interface RollEntry {
   characterName: string;
   label: string;
   category: RollCategory;
+  abilityKey?: AbilityKey;
   rollMode: RollMode;
   visibility: RollVisibility;
   formula: string;
@@ -258,6 +273,9 @@ export interface RollEntry {
   hpText?: string;
   ac?: number;
   statusCondition?: string;
+  statusNote?: string;
+  profBonus?: number;
+  deployedPokemon?: DeployedPokemonSummary[];
   source: 'local' | 'obr-remote';
 }
 
@@ -275,6 +293,8 @@ export interface InitiativeEntry {
   ac?: number;
   statusCondition?: string;
   avatarUrl?: string;
+  profBonus?: number;
+  deployedPokemon?: DeployedPokemonSummary[];
   hasActed?: boolean;
   isNpc?: boolean;
   updatedAt: string;
