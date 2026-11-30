@@ -210,16 +210,44 @@ function buildFloatingPortraitSlots(
     ];
   }
 
-  const centerIdx = (((turnIndex + browseOffset) % n) + n) % n;
+  const safeTurnIndex = Math.max(0, Math.min(turnIndex, n - 1));
+  const anyHasActed = entries.some((entry) => Boolean(entry.hasActed));
+
+  // Start of every round before anyone has ended turn: begin from the left
+  // [TURN (#1), NEXT (#2), clean 3rd (#3)], then center [DONE, TURN, NEXT] afterwards.
+  if (safeTurnIndex === 0 && !anyHasActed) {
+    const startIdx = (((safeTurnIndex + browseOffset) % n) + n) % n;
+    const secondIdx = (startIdx + 1) % n;
+    const thirdIdx = (startIdx + 2) % n;
+
+    return [startIdx, secondIdx, thirdIdx].map((idx) => {
+      let role: FloatingSlotRole = 'queue';
+      if (idx === safeTurnIndex) {
+        role = 'active';
+      } else if (idx === (safeTurnIndex + 1) % n) {
+        role = 'next';
+      }
+      return {
+        entry: entries[idx],
+        index: idx,
+        role,
+      };
+    });
+  }
+
+  const centerIdx = (((safeTurnIndex + browseOffset) % n) + n) % n;
   const prevIdx = (centerIdx - 1 + n) % n;
   const nextIdx = (centerIdx + 1) % n;
   const isCenteredOnActive = browseOffset === 0;
 
   return [prevIdx, centerIdx, nextIdx].map((idx, slotPos) => {
     let role: FloatingSlotRole = 'queue';
-    if (idx === turnIndex) {
+    if (idx === safeTurnIndex) {
       role = 'active';
-    } else if (slotPos === 0 && (isCenteredOnActive || entries[idx]?.hasActed)) {
+    } else if (
+      slotPos === 0 &&
+      (entries[idx]?.hasActed || (isCenteredOnActive && idx < safeTurnIndex))
+    ) {
       role = 'prev';
     } else if (slotPos === 2 && isCenteredOnActive) {
       role = 'next';
