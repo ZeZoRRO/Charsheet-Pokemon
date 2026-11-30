@@ -300,8 +300,9 @@ export function InitiativeTurnStrip({
         activeEntry.ownerId === 'local-player' ||
         !isObrConnected)
   );
-  const canEndTurn = Boolean(activeEntry && (playerRole === 'GM' || isOwnerOfActive));
-  const canReorderOrJump = Boolean(onSelectTurn && (playerRole === 'GM' || !isObrConnected));
+  const canControlTurns = playerRole === 'GM' || !isObrConnected;
+  const canEndTurn = Boolean(activeEntry && canControlTurns);
+  const canReorderOrJump = Boolean(onSelectTurn && canControlTurns);
 
   useEffect(() => {
     setBrowseOffset(0);
@@ -520,12 +521,20 @@ export function InitiativeTurnStrip({
           title={
             canEndTurn
               ? 'Selesaikan giliran saat ini'
-              : `Menunggu ${activeEntry?.playerName || 'player'} menyelesaikan giliran`
+              : 'Hanya DM yang dapat mengakhiri atau memajukan giliran'
           }
-          className="gba-btn inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 text-[10px] font-display font-bold uppercase bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] disabled:opacity-45 disabled:cursor-not-allowed text-white cursor-pointer whitespace-nowrap shrink-0 leading-none"
+          className={`gba-btn inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 text-[10px] font-display font-bold uppercase whitespace-nowrap shrink-0 leading-none ${
+            canEndTurn
+              ? 'bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] text-white cursor-pointer'
+              : 'bg-[#E6DAC8] dark:bg-[#2B241F] border-[#CBB59D] dark:border-[#453A32] text-[#6D5848] dark:text-[#A89786] opacity-75 cursor-not-allowed'
+          }`}
         >
-          <CheckCircle2 className="w-3 h-3" />
-          <span>End</span>
+          {canEndTurn ? (
+            <CheckCircle2 className="w-3 h-3" />
+          ) : (
+            <Lock className="w-3 h-3" />
+          )}
+          <span>{canEndTurn ? 'End' : 'DM'}</span>
         </button>
       </div>
     );
@@ -775,7 +784,7 @@ export function InitiativeTurnStrip({
             </div>
 
             <div className="flex items-center gap-1">
-              {onPrevTurn && (
+              {onPrevTurn && canControlTurns && (
                 <button
                   type="button"
                   onClick={onPrevTurn}
@@ -793,7 +802,7 @@ export function InitiativeTurnStrip({
                 title={
                   canEndTurn
                     ? 'Selesaikan giliran & lanjut'
-                    : `Menunggu ${activeEntry?.playerName || 'player lain'}`
+                    : 'Hanya DM yang dapat mengakhiri atau memajukan giliran'
                 }
                 className={`gba-btn flex-1 h-7 inline-flex items-center justify-center gap-1 px-1.5 font-display text-[10px] font-bold whitespace-nowrap ${
                   canEndTurn
@@ -801,10 +810,14 @@ export function InitiativeTurnStrip({
                     : 'bg-[#E6DAC8] dark:bg-[#2B241F] text-[#6D5848] dark:text-[#A89786] opacity-75 cursor-not-allowed'
                 }`}
               >
-                <CheckCircle2 className="w-3 h-3 shrink-0" />
-                <span>{canEndTurn ? 'End' : 'Wait'}</span>
+                {canEndTurn ? (
+                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                ) : (
+                  <Lock className="w-3 h-3 shrink-0" />
+                )}
+                <span>{canEndTurn ? 'End' : 'Tunggu DM'}</span>
               </button>
-              {onNextTurn && (
+              {onNextTurn && canControlTurns && (
                 <button
                   type="button"
                   onClick={onNextTurn}
@@ -837,7 +850,7 @@ export function InitiativeTurnStrip({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            {onPrevTurn && (
+            {onPrevTurn && canControlTurns && (
               <button
                 type="button"
                 onClick={onPrevTurn}
@@ -852,16 +865,25 @@ export function InitiativeTurnStrip({
               type="button"
               onClick={onEndTurn}
               disabled={!canEndTurn}
+              title={
+                canEndTurn
+                  ? 'Selesaikan giliran & lanjut'
+                  : 'Hanya DM yang dapat mengakhiri atau memajukan giliran'
+              }
               className={`gba-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 font-display text-[11px] font-bold whitespace-nowrap ${
                 canEndTurn
                   ? 'bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] text-white cursor-pointer'
                   : 'bg-[#E6DAC8] dark:bg-[#2B241F] text-[#6D5848] dark:text-[#A89786] opacity-75 cursor-not-allowed'
               }`}
             >
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span>{canEndTurn ? 'End Turn' : 'Wait'}</span>
+              {canEndTurn ? (
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>{canEndTurn ? 'End Turn' : 'Menunggu DM'}</span>
             </button>
-            {onNextTurn && (
+            {onNextTurn && canControlTurns && (
               <button
                 type="button"
                 onClick={onNextTurn}
@@ -1140,7 +1162,7 @@ export function InitiativeTurnStrip({
             title={
               canEndTurn
                 ? 'Tandai selesai & lanjut ke giliran berikutnya'
-                : `Menunggu ${activeEntry?.playerName || 'player lain'} menyelesaikan giliran`
+                : 'Hanya DM yang dapat mengakhiri atau memajukan giliran'
             }
             className={`gba-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 font-display text-[10px] sm:text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors ${
               canEndTurn
@@ -1148,8 +1170,12 @@ export function InitiativeTurnStrip({
                 : 'bg-[#E6DAC8] dark:bg-[#2B241F] text-[#6D5848] dark:text-[#A89786] opacity-75 cursor-not-allowed'
             }`}
           >
-            <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-            <span>{canEndTurn ? 'End Turn' : 'Wait'}</span>
+            {canEndTurn ? (
+              <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+            ) : (
+              <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+            )}
+            <span>{canEndTurn ? 'End Turn' : 'Tunggu DM'}</span>
           </button>
         </div>
       </div>

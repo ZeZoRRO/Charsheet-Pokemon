@@ -25,9 +25,13 @@ import {
   RollRequest,
 } from '../utils/diceEngine';
 import {
+  areInitiativeStatesEquivalent,
   buildDefaultEncounterTitle,
   MAX_SAVED_ENCOUNTERS,
   mergeSavedEncounters,
+  nextMonotonicTimestamp,
+  nextRevision,
+  normalizeRevision,
   parseTimestampMs,
   pickNewerInitiativeState,
   saveLocalInitiativeBackup,
@@ -210,26 +214,20 @@ function isRemoteInitiativeEquivalent(
     return false;
   }
 
-  for (let i = 0; i < visibleLocal.length; i += 1) {
-    const a = visibleLocal[i];
-    const b = remote.entries[i];
-    if (
-      a.id !== b.id ||
-      a.initiative !== b.initiative ||
-      a.characterName !== b.characterName ||
-      Boolean(a.hasActed) !== Boolean(b.hasActed) ||
-      a.avatarUrl !== b.avatarUrl ||
-      a.hpText !== b.hpText ||
-      a.ac !== b.ac ||
-      a.profBonus !== b.profBonus ||
-      (a.statusCondition || 'Healthy') !== (b.statusCondition || 'Healthy') ||
-      JSON.stringify(a.deployedPokemon ?? []) !== JSON.stringify(b.deployedPokemon ?? []) ||
-      a.updatedAt !== b.updatedAt
-    ) {
-      return false;
+  return areInitiativeStatesEquivalent(
+    {
+      entries: visibleLocal,
+      turnIndex: 0,
+      round: state.initiativeRound,
+      updatedAt: '',
+    },
+    {
+      entries: remote.entries,
+      turnIndex: 0,
+      round: remote.round,
+      updatedAt: '',
     }
-  }
-  return true;
+  );
 }
 
 function syncLocalPartyEntriesInInitiative(
@@ -376,19 +374,32 @@ function reconcileRemoteHpToLocalParty(
   return { nextPokemon, updatedPokemon };
 }
 
+function resolveAuthorRole(obrState?: ObrState): 'GM' | 'PLAYER' {
+  if (!obrState || !obrState.isAvailable || obrState.role === 'GM') {
+    return 'GM';
+  }
+  return 'PLAYER';
+}
+
 function buildBackupPayloadFromState(state: {
   initiativeList: InitiativeEntry[];
   initiativeTurnIndex: number;
   initiativeRound: number;
   initiativeUpdatedAt?: string;
+  initiativeRevision?: number;
+  initiativeAuthorRole?: 'GM' | 'PLAYER';
+  obrState?: ObrState;
   savedEncounters: SavedEncounter[];
 }): InitiativeBackupPayload {
+  const authorRole = state.initiativeAuthorRole ?? resolveAuthorRole(state.obrState);
   return {
     active: {
       entries: state.initiativeList,
       turnIndex: state.initiativeTurnIndex,
       round: state.initiativeRound,
       updatedAt: state.initiativeUpdatedAt || '',
+      revision: normalizeRevision(state.initiativeRevision),
+      authorRole,
     },
     savedEncounters: state.savedEncounters,
   };
@@ -400,16 +411,23 @@ function persistAllInitiativeLayers(
     initiativeTurnIndex: number;
     initiativeRound: number;
     initiativeUpdatedAt?: string;
+    initiativeRevision?: number;
+    initiativeAuthorRole?: 'GM' | 'PLAYER';
+    obrState?: ObrState;
     savedEncounters: SavedEncounter[];
   },
-  options?: { skipObrRoom?: boolean; skipBroadcast?: boolean }
+  options?: { skipObrRoom?: boolean; skipBroadcast?: boolean; skipObrBroadcast?: boolean }
 ): void {
   const payload = buildBackupPayloadFromState(state);
   void saveLocalInitiativeBackup(payload, {
     skipBroadcast: options?.skipBroadcast,
   });
   if (!options?.skipObrRoom) {
-    void syncInitiativeToObr(payload.active);
+    void syncInitiativeToObr(payload.active, {
+      broadcast: !options?.skipObrBroadcast,
+      senderId: state.obrState?.playerId,
+      senderRole: resolveAuthorRole(state.obrState),
+    });
   }
   void syncPlayerInitiativeBackupToObr(payload);
 }
@@ -481,6 +499,8 @@ interface CharacterStoreState {
   initiativeTurnIndex: number;
   initiativeRound: number;
   initiativeUpdatedAt?: string;
+  initiativeRevision: number;
+  initiativeAuthorRole?: 'GM' | 'PLAYER';
   savedEncounters: SavedEncounter[];
 
   // Selection & Controls
@@ -592,6 +612,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
       initiativeTurnIndex: 0,
       initiativeRound: 1,
       initiativeUpdatedAt: undefined,
+      initiativeRevision: 0,
+      initiativeAuthorRole: undefined,
       savedEncounters: [],
       importHistory: [],
       bagSyncStatus: 'idle',
@@ -616,9 +638,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
       setObrState: (obrState) => set({ obrState }),
 
       updateTrainer: (patch) => {
-        const now = new Date().toISOString();
         let syncedInitiative = false;
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const nextParty: PartyWorkspace = {
             ...state.party,
             trainer: {
@@ -638,7 +660,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
           return {
             party: nextParty,
             ...(synced.changed
-              ? { initiativeList: synced.entries, initiativeUpdatedAt: now }
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1259,9 +1286,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       updatePokemon: (id, patch) => {
-        const now = new Date().toISOString();
         let syncedInitiative = false;
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const myOwnerId = state.obrState.playerId || 'local-player';
           const nextPokemon = state.party.pokemon.map((p) =>
             p.id === id ? { ...p, ...patch, id, kind: 'pokemon' as const } : p
@@ -1281,7 +1308,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
           return {
             party: nextParty,
             ...(synced.changed
-              ? { initiativeList: synced.entries, initiativeUpdatedAt: now }
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1306,9 +1338,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
       removePokemon: (id) => {
         const targetMon = get().party.pokemon.find((p) => p.id === id);
-        const now = new Date().toISOString();
         let syncedInitiative = false;
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const remaining = state.party.pokemon.filter((p) => p.id !== id);
           const nextActive =
             state.activeCharacterId === id ? 'trainer' : state.activeCharacterId;
@@ -1327,7 +1359,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
             activeCharacterId: nextActive,
             party: nextParty,
             ...(synced.changed
-              ? { initiativeList: synced.entries, initiativeUpdatedAt: now }
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1340,9 +1377,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       adjustHp: (characterId, delta) => {
-        const now = new Date().toISOString();
         let syncedInitiative = false;
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           let nextTrainer = state.party.trainer;
           let nextPokemon = state.party.pokemon;
 
@@ -1374,7 +1411,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
           return {
             party: nextParty,
             ...(synced.changed
-              ? { initiativeList: synced.entries, initiativeUpdatedAt: now }
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1393,10 +1435,10 @@ export const useCharacterStore = create<CharacterStoreState>()(
       linkPokemonToken: (pokemonId, tokenId, tokenName) => {
         const prevPokemon = get().party.pokemon.find((p) => p.id === pokemonId);
         const oldTokenId = prevPokemon?.linkedTokenId;
-        const now = new Date().toISOString();
         let syncedInitiative = false;
 
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const nextParty: PartyWorkspace = {
             ...state.party,
             pokemon: state.party.pokemon.map((p) => {
@@ -1427,7 +1469,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
           return {
             party: nextParty,
             ...(synced.changed
-              ? { initiativeList: synced.entries, initiativeUpdatedAt: now }
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1447,10 +1494,10 @@ export const useCharacterStore = create<CharacterStoreState>()(
       unlinkPokemonToken: (pokemonId) => {
         const target = get().party.pokemon.find((p) => p.id === pokemonId);
         const oldTokenId = target?.linkedTokenId;
-        const now = new Date().toISOString();
         let syncedInitiative = false;
 
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const nextParty: PartyWorkspace = {
             ...state.party,
             pokemon: state.party.pokemon.map((p) =>
@@ -1473,7 +1520,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
           return {
             party: nextParty,
             ...(synced.changed
-              ? { initiativeList: synced.entries, initiativeUpdatedAt: now }
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1550,9 +1602,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
         })),
 
       longRestParty: () => {
-        const now = new Date().toISOString();
         let syncedInitiative = false;
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const myOwnerId = state.obrState.playerId || 'local-player';
           const nextTrainer = {
             ...state.party.trainer,
@@ -1582,7 +1634,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
           return {
             party: nextParty,
             ...(synced.changed
-              ? { initiativeList: synced.entries, initiativeUpdatedAt: now }
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1593,9 +1650,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       replaceParty: (workspace, source = 'json') => {
-        const now = new Date().toISOString();
         let syncedInitiative = false;
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const cleanWorkspace: PartyWorkspace = {
             trainer: { ...workspace.trainer, id: 'trainer', kind: 'trainer' },
             pokemon: workspace.pokemon.slice(0, 6),
@@ -1616,7 +1673,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
               source
             ),
             ...(synced.changed
-              ? { initiativeList: synced.entries, initiativeUpdatedAt: now }
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1626,9 +1688,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       updatePartyFromImport: (workspace, source = 'link') => {
-        const now = new Date().toISOString();
         let syncedInitiative = false;
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const prevTrainer = state.party.trainer;
           const nextTrainer: TrainerSheet = {
             ...workspace.trainer,
@@ -1712,7 +1774,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
               source
             ),
             ...(synced.changed
-              ? { initiativeList: synced.entries, initiativeUpdatedAt: now }
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1723,9 +1790,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       loadSavedTrainer: (profileId) => {
-        const now = new Date().toISOString();
         let syncedInitiative = false;
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const found = state.importHistory.find((item) => item.id === profileId);
           if (!found) return state;
           const nextParty: PartyWorkspace = {
@@ -1743,7 +1810,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
             party: nextParty,
             activeCharacterId: 'trainer',
             ...(synced.changed
-              ? { initiativeList: synced.entries, initiativeUpdatedAt: now }
+              ? {
+                  initiativeList: synced.entries,
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1838,15 +1910,19 @@ export const useCharacterStore = create<CharacterStoreState>()(
         }
 
         const didConsumeCustomMod = shouldApplyCustomMod && entry.diceRolls.length > 0;
-        const now = new Date().toISOString();
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const initiativePatch = upsertInitiativeFromRoll(state, entry);
           return {
             rollLog: [entry, ...state.rollLog].slice(0, 120),
             ...(didConsumeCustomMod ? { customRollModifier: 0 } : {}),
             ...(initiativePatch ?? {}),
             ...(initiativePatch && entry.visibility === 'visible'
-              ? { initiativeUpdatedAt: now }
+              ? {
+                  initiativeUpdatedAt: now,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  initiativeAuthorRole: resolveAuthorRole(state.obrState),
+                }
               : {}),
           };
         });
@@ -1863,6 +1939,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
       appendRemoteRoll: (roll) => {
         let shouldPersist = false;
+        let shouldRepublishRoom = false;
         set((state) => {
           if (state.rollLog.some((r) => r.id === roll.id)) return state;
           if (
@@ -1873,15 +1950,31 @@ export const useCharacterStore = create<CharacterStoreState>()(
             return state;
           }
           const initiativePatch = upsertInitiativeFromRoll(state, roll);
-          if (initiativePatch) shouldPersist = true;
+          if (initiativePatch) {
+            shouldPersist = true;
+            if (state.obrState.role === 'GM' && roll.visibility === 'visible') {
+              shouldRepublishRoom = true;
+            }
+          }
+          const nextNow = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           return {
             rollLog: [roll, ...state.rollLog].slice(0, 120),
             ...(initiativePatch ?? {}),
-            ...(initiativePatch ? { initiativeUpdatedAt: roll.timestamp } : {}),
+            ...(initiativePatch
+              ? {
+                  initiativeUpdatedAt: nextNow,
+                  initiativeRevision: nextRevision(state.initiativeRevision),
+                  ...(state.obrState.role === 'GM'
+                    ? { initiativeAuthorRole: 'GM' as const }
+                    : {}),
+                }
+              : {}),
           };
         });
         if (shouldPersist) {
-          persistAllInitiativeLayers(get(), { skipObrRoom: true });
+          persistAllInitiativeLayers(get(), {
+            skipObrRoom: !shouldRepublishRoom,
+          });
         }
       },
 
@@ -1955,8 +2048,11 @@ export const useCharacterStore = create<CharacterStoreState>()(
       addManualInitiative: ({ name, initiative, dexMod = 0, ac, hpText, avatarUrl }) => {
         const trimmed = name.trim();
         if (!trimmed) return;
-        const now = new Date().toISOString();
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const id = createId('npc-init');
           const resolvedAvatar =
             avatarUrl?.trim() || getPokemonArtworkUrl(trimmed.replace(/^wild\s+/i, ''));
@@ -1987,14 +2083,19 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeList: sorted,
             initiativeTurnIndex: nextIndex,
             initiativeUpdatedAt: now,
+            initiativeRevision: nextRevision(state.initiativeRevision),
+            initiativeAuthorRole: resolveAuthorRole(state.obrState),
           };
         });
         persistAllInitiativeLayers(get());
       },
 
       updateInitiativeScore: (id, initiative) => {
-        const now = new Date().toISOString();
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const updated = state.initiativeList.map((entry) =>
             entry.id === id
               ? { ...entry, initiative, updatedAt: now }
@@ -2010,15 +2111,29 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeList: sorted,
             initiativeTurnIndex: nextIndex,
             initiativeUpdatedAt: now,
+            initiativeRevision: nextRevision(state.initiativeRevision),
+            initiativeAuthorRole: resolveAuthorRole(state.obrState),
           };
         });
         persistAllInitiativeLayers(get());
       },
 
       updateInitiativeStatus: (id, statusCondition) => {
-        const now = new Date().toISOString();
+        let didUpdate = false;
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const myOwnerId = state.obrState.playerId || 'local-player';
+          const targetEntry = state.initiativeList.find((e) => e.id === id);
+          if (!targetEntry) return state;
+
+          const canEdit =
+            !state.obrState.isAvailable ||
+            state.obrState.role === 'GM' ||
+            targetEntry.ownerId === myOwnerId ||
+            targetEntry.ownerId === 'local-player';
+          if (!canEdit) return state;
+
+          didUpdate = true;
           let targetCharacterId: string | null = null;
           let targetOwnerId: string | null = null;
 
@@ -2063,11 +2178,14 @@ export const useCharacterStore = create<CharacterStoreState>()(
           return {
             initiativeList: updatedInit,
             initiativeUpdatedAt: now,
+            initiativeRevision: nextRevision(state.initiativeRevision),
+            initiativeAuthorRole: resolveAuthorRole(state.obrState),
             ...(targetCharacterId
               ? { party: { ...state.party, pokemon: updatedPokemon } }
               : {}),
           };
         });
+        if (!didUpdate) return;
         persistAllInitiativeLayers(get());
         const syncedPokemon = get().party.pokemon.find((p) => {
           const entry = get().initiativeList.find((e) => e.id === id);
@@ -2079,8 +2197,11 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       removeInitiativeEntry: (id) => {
-        const now = new Date().toISOString();
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const filtered = state.initiativeList.filter((entry) => entry.id !== id);
           const nextIndex = getNextTurnIndexAfterReorder(
             state.initiativeList,
@@ -2092,28 +2213,50 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeTurnIndex: nextIndex,
             initiativeRound: filtered.length === 0 ? 1 : state.initiativeRound,
             initiativeUpdatedAt: now,
+            initiativeRevision: nextRevision(state.initiativeRevision),
+            initiativeAuthorRole: resolveAuthorRole(state.obrState),
           };
         });
         persistAllInitiativeLayers(get());
       },
 
       setInitiativeTurnIndex: (index) => {
-        const now = new Date().toISOString();
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
+          const nextRev = nextRevision(state.initiativeRevision);
+          const authorRole = resolveAuthorRole(state.obrState);
           if (state.initiativeList.length === 0) {
-            return { initiativeTurnIndex: 0, initiativeUpdatedAt: now };
+            return {
+              initiativeTurnIndex: 0,
+              initiativeUpdatedAt: now,
+              initiativeRevision: nextRev,
+              initiativeAuthorRole: authorRole,
+            };
           }
           const clamped = Math.max(0, Math.min(index, state.initiativeList.length - 1));
-          return { initiativeTurnIndex: clamped, initiativeUpdatedAt: now };
+          return {
+            initiativeTurnIndex: clamped,
+            initiativeUpdatedAt: now,
+            initiativeRevision: nextRev,
+            initiativeAuthorRole: authorRole,
+          };
         });
         persistAllInitiativeLayers(get());
       },
 
       nextInitiativeTurn: () => {
-        const now = new Date().toISOString();
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+
         set((state) => {
           const count = state.initiativeList.length;
           if (count === 0) return state;
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
+          const nextRev = nextRevision(state.initiativeRevision);
+          const authorRole = resolveAuthorRole(state.obrState);
           if (state.initiativeTurnIndex + 1 >= count) {
             return {
               initiativeList: state.initiativeList.map((e) => ({
@@ -2124,6 +2267,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
               initiativeTurnIndex: 0,
               initiativeRound: state.initiativeRound + 1,
               initiativeUpdatedAt: now,
+              initiativeRevision: nextRev,
+              initiativeAuthorRole: authorRole,
             };
           }
           const nextIdx = state.initiativeTurnIndex + 1;
@@ -2135,6 +2280,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
             ),
             initiativeTurnIndex: nextIdx,
             initiativeUpdatedAt: now,
+            initiativeRevision: nextRev,
+            initiativeAuthorRole: authorRole,
           };
         });
         if (get().initiativeList.length > 0) {
@@ -2143,6 +2290,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       endCurrentTurn: () => {
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+
         const tokensToSync: PokemonSheet[] = [];
         const emittedLogs: RollEntry[] = [];
         const notificationMessages: string[] = [];
@@ -2150,12 +2300,18 @@ export const useCharacterStore = create<CharacterStoreState>()(
         set((state) => {
           if (state.initiativeList.length === 0) return state;
 
-          const { nextState, damageEvents } = advanceInitiativeTurnWithStatusEffects({
-            entries: state.initiativeList,
-            turnIndex: state.initiativeTurnIndex,
-            round: state.initiativeRound,
-            updatedAt: state.initiativeUpdatedAt || '',
-          });
+          const authorRole = resolveAuthorRole(state.obrState);
+          const { nextState, damageEvents } = advanceInitiativeTurnWithStatusEffects(
+            {
+              entries: state.initiativeList,
+              turnIndex: state.initiativeTurnIndex,
+              round: state.initiativeRound,
+              updatedAt: state.initiativeUpdatedAt || '',
+              revision: state.initiativeRevision,
+              authorRole,
+            },
+            authorRole
+          );
 
           const myOwnerId = state.obrState.playerId || 'local-player';
           let nextPokemon = state.party.pokemon;
@@ -2215,6 +2371,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeTurnIndex: nextState.turnIndex,
             initiativeRound: nextState.round,
             initiativeUpdatedAt: nextState.updatedAt,
+            initiativeRevision: normalizeRevision(nextState.revision),
+            initiativeAuthorRole: nextState.authorRole ?? authorRole,
             ...(nextPokemon !== state.party.pokemon
               ? { party: { ...state.party, pokemon: nextPokemon } }
               : {}),
@@ -2236,10 +2394,15 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       prevInitiativeTurn: () => {
-        const now = new Date().toISOString();
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+
         set((state) => {
           const count = state.initiativeList.length;
           if (count === 0) return state;
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
+          const nextRev = nextRevision(state.initiativeRevision);
+          const authorRole = resolveAuthorRole(state.obrState);
           if (state.initiativeTurnIndex === 0) {
             if (state.initiativeRound > 1) {
               const targetIdx = count - 1;
@@ -2250,6 +2413,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
                 initiativeTurnIndex: targetIdx,
                 initiativeRound: state.initiativeRound - 1,
                 initiativeUpdatedAt: now,
+                initiativeRevision: nextRev,
+                initiativeAuthorRole: authorRole,
               };
             }
             return state;
@@ -2261,6 +2426,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
             ),
             initiativeTurnIndex: targetIdx,
             initiativeUpdatedAt: now,
+            initiativeRevision: nextRev,
+            initiativeAuthorRole: authorRole,
           };
         });
         if (get().initiativeList.length > 0) {
@@ -2269,33 +2436,47 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       setInitiativeRound: (round) => {
-        const clamped = Math.max(1, Math.floor(round));
-        const now = new Date().toISOString();
-        set({
-          initiativeRound: clamped,
-          initiativeUpdatedAt: now,
-        });
-        persistAllInitiativeLayers(get());
-      },
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
 
-      resetInitiativeRound: () => {
-        const now = new Date().toISOString();
+        const clamped = Math.max(1, Math.floor(round));
         set((state) => ({
-          initiativeList: state.initiativeList.map((e) => ({
-            ...e,
-            hasActed: false,
-            updatedAt: now,
-          })),
-          initiativeRound: 1,
-          initiativeTurnIndex: 0,
-          initiativeUpdatedAt: now,
+          initiativeRound: clamped,
+          initiativeUpdatedAt: nextMonotonicTimestamp(state.initiativeUpdatedAt),
+          initiativeRevision: nextRevision(state.initiativeRevision),
+          initiativeAuthorRole: resolveAuthorRole(state.obrState),
         }));
         persistAllInitiativeLayers(get());
       },
 
-      clearInitiative: () => {
-        const now = new Date().toISOString();
+      resetInitiativeRound: () => {
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
+          return {
+            initiativeList: state.initiativeList.map((e) => ({
+              ...e,
+              hasActed: false,
+              updatedAt: now,
+            })),
+            initiativeRound: 1,
+            initiativeTurnIndex: 0,
+            initiativeUpdatedAt: now,
+            initiativeRevision: nextRevision(state.initiativeRevision),
+            initiativeAuthorRole: resolveAuthorRole(state.obrState),
+          };
+        });
+        persistAllInitiativeLayers(get());
+      },
+
+      clearInitiative: () => {
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+
+        set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           let nextHistory = state.savedEncounters;
           if (state.initiativeList.length > 0) {
             const archiveSnapshot: SavedEncounter = {
@@ -2313,6 +2494,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
                 turnIndex: state.initiativeTurnIndex,
                 round: state.initiativeRound,
                 updatedAt: state.initiativeUpdatedAt || now,
+                revision: normalizeRevision(state.initiativeRevision),
               },
             };
             const alreadyArchived =
@@ -2333,6 +2515,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeTurnIndex: 0,
             initiativeRound: 1,
             initiativeUpdatedAt: now,
+            initiativeRevision: nextRevision(state.initiativeRevision),
+            initiativeAuthorRole: resolveAuthorRole(state.obrState),
             savedEncounters: nextHistory,
           };
         });
@@ -2362,6 +2546,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
             turnIndex: state.initiativeTurnIndex,
             round: state.initiativeRound,
             updatedAt: state.initiativeUpdatedAt || now,
+            revision: normalizeRevision(state.initiativeRevision),
           },
         };
 
@@ -2376,9 +2561,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       loadSavedEncounter: (id) => {
-        const now = new Date().toISOString();
+        const currentObr = get().obrState;
+        if (currentObr.isAvailable && currentObr.role !== 'GM') return;
+
         let loaded = false;
         set((state) => {
+          const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const target = state.savedEncounters.find((item) => item.id === id);
           if (!target) return state;
 
@@ -2400,6 +2588,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
                 turnIndex: state.initiativeTurnIndex,
                 round: state.initiativeRound,
                 updatedAt: state.initiativeUpdatedAt || now,
+                revision: normalizeRevision(state.initiativeRevision),
               },
             };
             nextHistory = [archiveSnapshot, ...state.savedEncounters].slice(
@@ -2422,6 +2611,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeTurnIndex: clampedTurn,
             initiativeRound: Math.max(1, Math.floor(target.state.round || 1)),
             initiativeUpdatedAt: now,
+            initiativeRevision: nextRevision(state.initiativeRevision),
+            initiativeAuthorRole: resolveAuthorRole(state.obrState),
             savedEncounters: nextHistory.map((item) =>
               item.id === id ? { ...item, updatedAt: now } : item
             ),
@@ -2465,9 +2656,13 @@ export const useCharacterStore = create<CharacterStoreState>()(
             turnIndex: state.initiativeTurnIndex,
             round: state.initiativeRound,
             updatedAt: state.initiativeUpdatedAt || '',
+            revision: normalizeRevision(state.initiativeRevision),
+            authorRole: state.initiativeAuthorRole,
           };
 
-          const winner = pickNewerInitiativeState(localActive, backup.active);
+          const winner = pickNewerInitiativeState(localActive, backup.active, {
+            preferRemoteAuthoritative: true,
+          });
           if (winner === 'remote') {
             changedActive = true;
             const nextEntries = cloneEntries(backup.active.entries);
@@ -2485,6 +2680,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
               initiativeTurnIndex: backup.active.turnIndex,
               initiativeRound: Math.max(1, Math.floor(backup.active.round || 1)),
               initiativeUpdatedAt: backup.active.updatedAt || state.initiativeUpdatedAt,
+              initiativeRevision: Math.max(
+                normalizeRevision(state.initiativeRevision),
+                normalizeRevision(backup.active.revision)
+              ),
+              initiativeAuthorRole:
+                backup.active.authorRole ?? state.initiativeAuthorRole,
               savedEncounters: mergedEncounters,
               ...(reconciled.updatedPokemon.length > 0
                 ? { party: { ...state.party, pokemon: reconciled.nextPokemon } }
@@ -2509,15 +2710,22 @@ export const useCharacterStore = create<CharacterStoreState>()(
         const current = get();
         if (current.initiativeList.length === 0) return;
 
-        // If Owlbear room has no initiative yet after refresh (or GM holds newer state), republish visible entries
-        const hasVisible = current.initiativeList.some((e) => e.visibility === 'visible');
-        if (!roomHasInitiative && (role === 'GM' || hasVisible)) {
-          void syncInitiativeToObr({
-            entries: current.initiativeList,
-            turnIndex: current.initiativeTurnIndex,
-            round: current.initiativeRound,
-            updatedAt: current.initiativeUpdatedAt || new Date().toISOString(),
-          });
+        // Only GM republishes empty room metadata after a refresh; players should adopt GM/room state
+        if (!roomHasInitiative && role === 'GM') {
+          void syncInitiativeToObr(
+            {
+              entries: current.initiativeList,
+              turnIndex: current.initiativeTurnIndex,
+              round: current.initiativeRound,
+              updatedAt: current.initiativeUpdatedAt || new Date().toISOString(),
+              revision: normalizeRevision(current.initiativeRevision),
+              authorRole: 'GM',
+            },
+            {
+              senderId: current.obrState.playerId,
+              senderRole: 'GM',
+            }
+          );
         }
         void syncPlayerInitiativeBackupToObr(buildBackupPayloadFromState(current));
       },
@@ -2531,12 +2739,80 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
       syncRemoteInitiative: (remote) => {
         let accepted = false;
+        let shouldRepublishAsGm = false;
         const tokensToSync: PokemonSheet[] = [];
         set((state) => {
-          if (state.initiativeUpdatedAt && remote.updatedAt === state.initiativeUpdatedAt) {
-            return state;
+          const isLocalGm = !state.obrState.isAvailable || state.obrState.role === 'GM';
+
+          // If GM receives a PLAYER-authored party/roll update while combat is active,
+          // merge the player's own non-NPC character stats without letting the player move GM's turn/round.
+          if (
+            isLocalGm &&
+            remote.authorRole === 'PLAYER' &&
+            state.initiativeList.length > 0
+          ) {
+            const remotePlayerEntries = remote.entries.filter(
+              (e) => !e.isNpc && e.ownerId !== 'local-player'
+            );
+            if (remotePlayerEntries.length === 0) return state;
+
+            const localById = new Map(state.initiativeList.map((e) => [e.id, e]));
+            let mergedAny = false;
+            const nextList = state.initiativeList.map((localEntry) => {
+              const incoming = remotePlayerEntries.find((r) => r.id === localEntry.id);
+              if (!incoming) return localEntry;
+              const statsChanged =
+                localEntry.characterName !== incoming.characterName ||
+                localEntry.hpText !== incoming.hpText ||
+                localEntry.ac !== incoming.ac ||
+                localEntry.avatarUrl !== incoming.avatarUrl ||
+                localEntry.profBonus !== incoming.profBonus ||
+                (localEntry.statusCondition || 'Healthy') !==
+                  (incoming.statusCondition || 'Healthy') ||
+                JSON.stringify(localEntry.deployedPokemon ?? []) !==
+                  JSON.stringify(incoming.deployedPokemon ?? []);
+              if (!statsChanged) return localEntry;
+              mergedAny = true;
+              return {
+                ...localEntry,
+                characterName: incoming.characterName,
+                hpText: incoming.hpText ?? localEntry.hpText,
+                ac: incoming.ac ?? localEntry.ac,
+                avatarUrl: incoming.avatarUrl || localEntry.avatarUrl,
+                profBonus: incoming.profBonus ?? localEntry.profBonus,
+                statusCondition: incoming.statusCondition ?? localEntry.statusCondition,
+                deployedPokemon: incoming.deployedPokemon ?? localEntry.deployedPokemon,
+                updatedAt: nextMonotonicTimestamp(localEntry.updatedAt),
+              };
+            });
+
+            // Also append any brand-new player roll entries not yet present in GM's list
+            const newEntries = remotePlayerEntries.filter((r) => !localById.has(r.id));
+            if (!mergedAny && newEntries.length === 0) {
+              return state;
+            }
+
+            accepted = true;
+            shouldRepublishAsGm = true;
+            const combined = sortInitiativeEntries([...nextList, ...newEntries]);
+            const nextTurnIdx = getNextTurnIndexAfterReorder(
+              state.initiativeList,
+              state.initiativeTurnIndex,
+              combined
+            );
+            return {
+              initiativeList: combined,
+              initiativeTurnIndex: nextTurnIdx,
+              initiativeUpdatedAt: nextMonotonicTimestamp(state.initiativeUpdatedAt),
+              initiativeRevision: nextRevision(state.initiativeRevision),
+              initiativeAuthorRole: 'GM',
+            };
           }
-          if (isRemoteInitiativeEquivalent(state, remote)) {
+
+          if (
+            isRemoteInitiativeEquivalent(state, remote) &&
+            normalizeRevision(remote.revision) <= normalizeRevision(state.initiativeRevision)
+          ) {
             return state;
           }
 
@@ -2545,17 +2821,22 @@ export const useCharacterStore = create<CharacterStoreState>()(
             turnIndex: state.initiativeTurnIndex,
             round: state.initiativeRound,
             updatedAt: state.initiativeUpdatedAt || '',
+            revision: normalizeRevision(state.initiativeRevision),
+            authorRole: state.initiativeAuthorRole,
           };
 
-          // Never let an older remote snapshot overwrite newer local changes
-          const winner = pickNewerInitiativeState(localActive, remote);
-          if (winner === 'local' && parseTimestampMs(localActive.updatedAt) > parseTimestampMs(remote.updatedAt)) {
+          // Authoritative GM / Room updates win by revision (and never get dropped by OS clock skew)
+          const winner = pickNewerInitiativeState(localActive, remote, {
+            preferRemoteAuthoritative: !isLocalGm || remote.authorRole !== 'PLAYER',
+          });
+          if (winner === 'local') {
             return state;
           }
 
           accepted = true;
           const isExplicitRemoteClear =
-            remote.entries.length === 0 && parseTimestampMs(remote.updatedAt) > 0;
+            remote.entries.length === 0 &&
+            (normalizeRevision(remote.revision) > 0 || parseTimestampMs(remote.updatedAt) > 0);
           const localHidden = isExplicitRemoteClear
             ? []
             : state.initiativeList.filter((e) => e.visibility === 'hidden');
@@ -2610,7 +2891,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeList: merged,
             initiativeTurnIndex: nextTurnIndex,
             initiativeRound: Math.max(1, Math.floor(remote.round)),
-            initiativeUpdatedAt: remote.updatedAt,
+            initiativeUpdatedAt: remote.updatedAt || nextMonotonicTimestamp(state.initiativeUpdatedAt),
+            initiativeRevision: Math.max(
+              normalizeRevision(state.initiativeRevision),
+              normalizeRevision(remote.revision)
+            ),
+            initiativeAuthorRole: remote.authorRole ?? 'GM',
             ...(reconciled.updatedPokemon.length > 0
               ? { party: { ...state.party, pokemon: reconciled.nextPokemon } }
               : {}),
@@ -2621,7 +2907,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
           void syncPokemonTokenOverlay(mon);
         }
         if (accepted) {
-          persistAllInitiativeLayers(get(), { skipObrRoom: true });
+          persistAllInitiativeLayers(get(), {
+            skipObrRoom: !shouldRepublishAsGm,
+          });
         }
       },
     }),
@@ -2643,6 +2931,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
           ...currentState,
           ...persisted,
           party: mergedParty,
+          initiativeRevision: normalizeRevision(persisted.initiativeRevision),
           savedEncounters: Array.isArray(persisted.savedEncounters)
             ? persisted.savedEncounters.slice(0, MAX_SAVED_ENCOUNTERS)
             : currentState.savedEncounters,
@@ -2660,6 +2949,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
         initiativeTurnIndex: state.initiativeTurnIndex,
         initiativeRound: state.initiativeRound,
         initiativeUpdatedAt: state.initiativeUpdatedAt,
+        initiativeRevision: state.initiativeRevision,
+        initiativeAuthorRole: state.initiativeAuthorRole,
         savedEncounters: state.savedEncounters.slice(0, MAX_SAVED_ENCOUNTERS),
         importHistory: state.importHistory.slice(0, 12),
       }),

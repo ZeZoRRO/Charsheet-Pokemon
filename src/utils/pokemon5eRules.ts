@@ -1478,14 +1478,20 @@ function parseEntryHpPair(hpText?: string): { current: number; max: number } | n
 }
 
 export function advanceInitiativeTurnWithStatusEffects(
-  current: InitiativeSyncState
+  current: InitiativeSyncState,
+  authorRole?: 'GM' | 'PLAYER'
 ): { nextState: InitiativeSyncState; damageEvents: EndTurnDamageEvent[] } {
   const count = current.entries.length;
   if (count === 0) {
     return { nextState: current, damageEvents: [] };
   }
 
-  const now = new Date().toISOString();
+  const prevMs = current.updatedAt ? Date.parse(current.updatedAt) : 0;
+  const safePrevMs = Number.isFinite(prevMs) ? prevMs : 0;
+  const now = new Date(Math.max(Date.now(), safePrevMs + 1)).toISOString();
+  const nextRev =
+    Math.max(0, Math.floor(Number(current.revision) || 0)) + 1;
+  const resolvedRole = authorRole ?? current.authorRole;
   const safeTurnIdx = Math.max(0, Math.min(current.turnIndex, count - 1));
   const endingEntry = current.entries[safeTurnIdx];
   const damageEvents: EndTurnDamageEvent[] = [];
@@ -1628,6 +1634,8 @@ export function advanceInitiativeTurnWithStatusEffects(
         turnIndex: 0,
         round: current.round + 1,
         updatedAt: now,
+        revision: nextRev,
+        ...(resolvedRole ? { authorRole: resolvedRole } : {}),
       },
       damageEvents,
     };
@@ -1646,6 +1654,8 @@ export function advanceInitiativeTurnWithStatusEffects(
       turnIndex: nextIdx,
       round: wrappedRound ? current.round + 1 : current.round,
       updatedAt: now,
+      revision: nextRev,
+      ...(resolvedRole ? { authorRole: resolvedRole } : {}),
     },
     damageEvents,
   };

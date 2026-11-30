@@ -20,6 +20,23 @@ export function parseTimestampMs(iso?: string | null): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+export function nextMonotonicTimestamp(prevIso?: string | null): string {
+  const prevMs = parseTimestampMs(prevIso);
+  const nextMs = Math.max(Date.now(), prevMs + 1);
+  return new Date(nextMs).toISOString();
+}
+
+export function normalizeRevision(rev?: number | null): number {
+  if (typeof rev !== 'number' || !Number.isFinite(rev) || rev < 0) {
+    return 0;
+  }
+  return Math.floor(rev);
+}
+
+export function nextRevision(prevRev?: number | null): number {
+  return normalizeRevision(prevRev) + 1;
+}
+
 export function sanitizeDeployedPokemonList(
   raw: unknown
 ): DeployedPokemonSummary[] | undefined {
@@ -117,11 +134,19 @@ export function sanitizeInitiativeSyncState(
       ? Math.max(0, Math.min(rawTurnIndex, entries.length - 1))
       : 0;
 
+  const revision = normalizeRevision(candidate.revision);
+  const authorRole =
+    candidate.authorRole === 'GM' || candidate.authorRole === 'PLAYER'
+      ? candidate.authorRole
+      : undefined;
+
   return {
     entries,
     turnIndex,
     round,
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : '',
+    revision,
+    ...(authorRole ? { authorRole } : {}),
   };
 }
 
@@ -193,24 +218,99 @@ export function mergeSavedEncounters(
     .slice(0, MAX_SAVED_ENCOUNTERS);
 }
 
+export function areInitiativeStatesEquivalent(
+  a: InitiativeSyncState | null | undefined,
+  b: InitiativeSyncState | null | undefined
+): boolean {
+  if (!a || !b) return false;
+  if (a.round !== b.round || a.turnIndex !== b.turnIndex) return false;
+  if (a.entries.length !== b.entries.length) return false;
+
+  for (let i = 0; i < a.entries.length; i += 1) {
+    const ea = a.entries[i];
+    const eb = b.entries[i];
+    if (
+      ea.id !== eb.id ||
+      ea.initiative !== eb.initiative ||
+      ea.characterName !== eb.characterName ||
+      Boolean(ea.hasActed) !== Boolean(eb.hasActed) ||
+      ea.hpText !== eb.hpText ||
+      ea.ac !== eb.ac ||
+      ea.profBonus !== eb.profBonus ||
+      ea.avatarUrl !== eb.avatarUrl ||
+      (ea.statusCondition || 'Healthy') !== (eb.statusCondition || 'Healthy') ||
+      JSON.stringify(ea.deployedPokemon ?? []) !== JSON.stringify(eb.deployedPokemon ?? [])
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 export function pickNewerInitiativeState(
   local: InitiativeSyncState | null,
-  remote: InitiativeSyncState | null
+  remote: InitiativeSyncState | null,
+  options?: { preferRemoteAuthoritative?: boolean }
 ): 'local' | 'remote' | 'equal' {
   if (!local && !remote) return 'equal';
   if (local && !remote) return 'local';
   if (!local && remote) return 'remote';
   if (!local || !remote) return 'equal';
 
+  // Never let empty wipe non-empty unless it carries an explicit newer revision/timestamp
+  const localRev = normalizeRevision(local.revision);
+  const remoteRev = normalizeRevision(remote.revision);
+
+  if (remoteRev !== localRev) {
+    if (remoteRev > localRev) return 'remote';
+    // Even if localRev is somehow higher, an explicit GM-authored remote update beats non-GM local state
+    if (
+      options?.preferRemoteAuthoritative &&
+      remote.authorRole === 'GM' &&
+      local.authorRole !== 'GM'
+    ) {
+      return 'remote';
+    }
+    return 'local';
+  }
+
+  // Equal revision: authoritative GM update always beats non-GM local state if contents differ
+  if (
+    options?.preferRemoteAuthoritative &&
+    remote.authorRole === 'GM' &&
+    local.authorRole !== 'GM' &&
+    !areInitiativeStatesEquivalent(local, remote)
+  ) {
+    return 'remote';
+  }
+
+  // Fallback for legacy states without revisions: compare timestamps
   const localMs = parseTimestampMs(local.updatedAt);
   const remoteMs = parseTimestampMs(remote.updatedAt);
 
-  if (localMs > remoteMs) return 'local';
+  if (localMs > remoteMs) {
+    // When clocks are skewed across devices, an authoritative remote snapshot with different state wins if requested
+    if (
+      options?.preferRemoteAuthoritative &&
+      remote.authorRole === 'GM' &&
+      !areInitiativeStatesEquivalent(local, remote)
+    ) {
+      return 'remote';
+    }
+    return 'local';
+  }
   if (remoteMs > localMs) return 'remote';
 
-  // Tie-break when timestamps are missing/identical: never let empty wipe non-empty
+  // Tie-break when timestamps and revisions are identical: never let empty wipe non-empty
   if (local.entries.length > 0 && remote.entries.length === 0) return 'local';
   if (remote.entries.length > 0 && local.entries.length === 0) return 'remote';
+  if (
+    options?.preferRemoteAuthoritative &&
+    !areInitiativeStatesEquivalent(local, remote)
+  ) {
+    return 'remote';
+  }
   return 'equal';
 }
 

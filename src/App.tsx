@@ -70,6 +70,17 @@ export default function App() {
           }
         });
       },
+      getCurrentInitiativeState: () => {
+        const s = useCharacterStore.getState();
+        return {
+          entries: s.initiativeList,
+          turnIndex: s.initiativeTurnIndex,
+          round: s.initiativeRound,
+          updatedAt: s.initiativeUpdatedAt || '',
+          revision: s.initiativeRevision,
+          authorRole: s.initiativeAuthorRole ?? (s.obrState.role === 'GM' ? 'GM' : 'PLAYER'),
+        };
+      },
     });
 
     const unsubCrossFrame = subscribeCrossFrameInitiative((payload) => {
@@ -182,11 +193,7 @@ export default function App() {
   const latestRoll = rollLog[0];
   const currentTurn = initiativeList[initiativeTurnIndex];
   const canQuickEndTurn = Boolean(
-    currentTurn &&
-      (obrState.role === 'GM' ||
-        !obrState.isAvailable ||
-        currentTurn.ownerId === obrState.playerId ||
-        currentTurn.ownerId === 'local-player')
+    currentTurn && (obrState.role === 'GM' || !obrState.isAvailable)
   );
 
   return (

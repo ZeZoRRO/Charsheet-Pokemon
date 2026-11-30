@@ -305,6 +305,8 @@ export interface InitiativeSyncState {
   turnIndex: number;
   round: number;
   updatedAt: string;
+  revision?: number;
+  authorRole?: 'GM' | 'PLAYER';
 }
 
 export interface SavedEncounter {

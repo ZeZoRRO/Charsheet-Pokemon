@@ -1,13 +1,17 @@
 import OBR from '@owlbear-rodeo/sdk';
 import { InitiativeSyncState, RollEntry } from './types/pokemon5e';
 import {
+  areInitiativeStatesEquivalent,
   loadLocalInitiativeBackup,
-  parseTimestampMs,
+  nextMonotonicTimestamp,
+  nextRevision,
+  normalizeRevision,
   pickNewerInitiativeState,
   saveLocalInitiativeBackup,
   subscribeCrossFrameInitiative,
 } from './utils/initiativePersistence';
 import {
+  broadcastInitiativeToObr,
   clearSavedHudPosition,
   closeInitiativeHudPopover,
   extractPlayerInitiativeBackup,
@@ -17,6 +21,8 @@ import {
   isInitiativeHudOpen,
   openInitiativeHudPopover,
   repositionInitiativeHudPopover,
+  requestInitiativeSyncFromObr,
+  subscribeInitiativeBroadcast,
   syncInitiativeToObr,
 } from './utils/obrBridge';
 import { formatRollNotificationMessage } from './utils/pokemon5eRules';
@@ -46,7 +52,157 @@ if (OBR.isAvailable) {
   let isActionOpen = false;
   let lastSeenRound = 1;
   let lastSeenEntryCount = 0;
-  let lastSeenInitUpdatedAt = '';
+  let lastSeenState: InitiativeSyncState | null = null;
+
+  const applyIncomingState = (
+    incoming: InitiativeSyncState,
+    source: 'room' | 'broadcast'
+  ) => {
+    if (
+      role === 'GM' &&
+      source === 'broadcast' &&
+      incoming.authorRole === 'PLAYER' &&
+      lastSeenState &&
+      lastSeenState.entries.length > 0
+    ) {
+      // Player updated their own stats/roll: mirror only their non-NPC entries while preserving DM's turn & round
+      const remotePlayerEntries = incoming.entries.filter(
+        (e) => !e.isNpc && e.ownerId !== 'local-player'
+      );
+      if (remotePlayerEntries.length === 0) return;
+
+      const existingIds = new Set(lastSeenState.entries.map((e) => e.id));
+      let changed = false;
+      const updatedEntries = lastSeenState.entries.map((entry) => {
+        const match = remotePlayerEntries.find((r) => r.id === entry.id);
+        if (!match) return entry;
+        if (
+          entry.characterName === match.characterName &&
+          entry.hpText === match.hpText &&
+          entry.ac === match.ac &&
+          entry.avatarUrl === match.avatarUrl &&
+          entry.profBonus === match.profBonus &&
+          (entry.statusCondition || 'Healthy') === (match.statusCondition || 'Healthy') &&
+          JSON.stringify(entry.deployedPokemon ?? []) ===
+            JSON.stringify(match.deployedPokemon ?? [])
+        ) {
+          return entry;
+        }
+        changed = true;
+        return {
+          ...entry,
+          characterName: match.characterName,
+          hpText: match.hpText ?? entry.hpText,
+          ac: match.ac ?? entry.ac,
+          avatarUrl: match.avatarUrl || entry.avatarUrl,
+          profBonus: match.profBonus ?? entry.profBonus,
+          statusCondition: match.statusCondition ?? entry.statusCondition,
+          deployedPokemon: match.deployedPokemon ?? entry.deployedPokemon,
+          updatedAt: nextMonotonicTimestamp(entry.updatedAt),
+        };
+      });
+      const added = remotePlayerEntries.filter((r) => !existingIds.has(r.id));
+      if (!changed && added.length === 0) return;
+
+      const nextList = [...updatedEntries, ...added].sort((a, b) => {
+        if (b.initiative !== a.initiative) return b.initiative - a.initiative;
+        if (b.dexMod !== a.dexMod) return b.dexMod - a.dexMod;
+        return a.characterName.localeCompare(b.characterName);
+      });
+      const activeId = lastSeenState.entries[lastSeenState.turnIndex]?.id;
+      const nextTurnIdx = activeId
+        ? Math.max(0, nextList.findIndex((e) => e.id === activeId))
+        : Math.max(0, Math.min(lastSeenState.turnIndex, nextList.length - 1));
+
+      const mergedGmState: InitiativeSyncState = {
+        entries: nextList,
+        turnIndex: nextTurnIdx,
+        round: lastSeenState.round,
+        updatedAt: nextMonotonicTimestamp(lastSeenState.updatedAt),
+        revision: nextRevision(lastSeenState.revision),
+        authorRole: 'GM',
+      };
+      lastSeenState = mergedGmState;
+      lastSeenEntryCount = mergedGmState.entries.length;
+      lastSeenRound = mergedGmState.round;
+      void loadLocalInitiativeBackup().then((existing) => {
+        void saveLocalInitiativeBackup({
+          active: mergedGmState,
+          savedEncounters: existing?.savedEncounters || [],
+        });
+      });
+      void syncInitiativeToObr(mergedGmState, {
+        senderId: playerId,
+        senderRole: 'GM',
+      });
+      return;
+    }
+
+    if (
+      lastSeenState &&
+      areInitiativeStatesEquivalent(lastSeenState, incoming) &&
+      normalizeRevision(incoming.revision) <= normalizeRevision(lastSeenState.revision)
+    ) {
+      return;
+    }
+
+    const winner = pickNewerInitiativeState(lastSeenState, incoming, {
+      preferRemoteAuthoritative: role !== 'GM' || incoming.authorRole !== 'PLAYER',
+    });
+    if (winner === 'local') {
+      return;
+    }
+
+    const resolvedState: InitiativeSyncState = {
+      ...incoming,
+      revision: Math.max(
+        normalizeRevision(lastSeenState?.revision),
+        normalizeRevision(incoming.revision)
+      ),
+      authorRole: incoming.authorRole ?? 'GM',
+    };
+
+    lastSeenState = resolvedState;
+
+    // Mirror remote changes into local backup and broadcast across local frames (HUD + Sheet)
+    void loadLocalInitiativeBackup().then((existing) => {
+      const existingWinner = pickNewerInitiativeState(
+        existing?.active || null,
+        resolvedState,
+        { preferRemoteAuthoritative: true }
+      );
+      if (
+        existingWinner === 'remote' ||
+        !areInitiativeStatesEquivalent(existing?.active, resolvedState)
+      ) {
+        void saveLocalInitiativeBackup({
+          active: resolvedState,
+          savedEncounters: existing?.savedEncounters || [],
+        });
+      }
+    });
+
+    const prevCount = lastSeenEntryCount;
+    const nextCount = resolvedState.entries.length;
+    lastSeenEntryCount = nextCount;
+
+    if (prevCount === 0 && nextCount > 0) {
+      clearHudDismissedThisSession();
+      void openInitiativeHudPopover('right-of-tabs', nextCount);
+    } else if (prevCount > 0 && nextCount === 0) {
+      clearHudDismissedThisSession();
+      void closeInitiativeHudPopover();
+    }
+
+    if (resolvedState.round > lastSeenRound && !isActionOpen) {
+      const activeName = resolvedState.entries[resolvedState.turnIndex]?.characterName;
+      const msg = activeName
+        ? `Round ${resolvedState.round} started · Turn: ${activeName}`
+        : `Round ${resolvedState.round} started`;
+      void OBR.notification.show(msg, 'INFO');
+    }
+    lastSeenRound = resolvedState.round;
+  };
 
   OBR.onReady(() => {
     if (typeof BroadcastChannel !== 'undefined') {
@@ -91,7 +247,6 @@ if (OBR.isAvailable) {
         const roomInit = extractRoomInitiative(roomMeta);
         const playerBackup = extractPlayerInitiativeBackup(playerMeta);
 
-        // Pick newest authoritative initiative across Room Metadata, Player Metadata, and Local Backup
         let bestState: InitiativeSyncState | null = roomInit;
         let bestSource: 'room' | 'backup' = 'room';
 
@@ -103,7 +258,9 @@ if (OBR.isAvailable) {
             : localBackup?.active || playerBackup?.active || null;
 
         if (backupCandidate) {
-          const winner = pickNewerInitiativeState(backupCandidate, bestState);
+          const winner = pickNewerInitiativeState(backupCandidate, bestState, {
+            preferRemoteAuthoritative: r !== 'GM',
+          });
           if (winner === 'local') {
             bestState = backupCandidate;
             bestSource = 'backup';
@@ -111,17 +268,16 @@ if (OBR.isAvailable) {
         }
 
         if (bestState) {
+          lastSeenState = bestState;
           lastSeenRound = bestState.round;
           lastSeenEntryCount = bestState.entries.length;
-          lastSeenInitUpdatedAt = bestState.updatedAt;
 
-          // If room metadata was wiped or older after refresh, republish visible state so HUD & party restore
-          if (
-            bestSource === 'backup' &&
-            bestState.entries.length > 0 &&
-            (r === 'GM' || !roomInit || roomInit.entries.length === 0)
-          ) {
-            void syncInitiativeToObr(bestState);
+          // Only GM republishes missing/older room state after refresh
+          if (bestSource === 'backup' && bestState.entries.length > 0 && r === 'GM') {
+            void syncInitiativeToObr(bestState, {
+              senderId: id,
+              senderRole: 'GM',
+            });
           }
 
           if (bestState.entries.length > 0 && !isHudDismissedThisSession()) {
@@ -130,6 +286,8 @@ if (OBR.isAvailable) {
               void openInitiativeHudPopover('right-of-tabs', bestState.entries.length);
             }
           }
+        } else if (r === 'PLAYER') {
+          void requestInitiativeSyncFromObr(id);
         }
       })
       .catch(() => {});
@@ -145,9 +303,7 @@ if (OBR.isAvailable) {
       }
       lastSeenEntryCount = nextCount;
       lastSeenRound = payload.active.round;
-      if (payload.active.updatedAt) {
-        lastSeenInitUpdatedAt = payload.active.updatedAt;
-      }
+      lastSeenState = payload.active;
     });
 
     OBR.player.onChange((player) => {
@@ -167,54 +323,23 @@ if (OBR.isAvailable) {
       if (!initState) {
         return;
       }
+      applyIncomingState(initState, 'room');
+    });
 
-      if (initState.updatedAt && initState.updatedAt === lastSeenInitUpdatedAt) {
-        return;
-      }
-
-      if (
-        lastSeenInitUpdatedAt &&
-        parseTimestampMs(initState.updatedAt) < parseTimestampMs(lastSeenInitUpdatedAt)
-      ) {
-        return;
-      }
-
-      lastSeenInitUpdatedAt = initState.updatedAt;
-
-      // Mirror remote room changes into local backup so HUD/sheet refreshes keep latest room state
-      void loadLocalInitiativeBackup().then((existing) => {
-        const winner = pickNewerInitiativeState(existing?.active || null, initState);
-        if (winner === 'remote') {
-          void saveLocalInitiativeBackup(
-            {
-              active: initState,
-              savedEncounters: existing?.savedEncounters || [],
-            },
-            { skipBroadcast: true }
-          );
+    subscribeInitiativeBroadcast({
+      onState: (incomingState, senderId) => {
+        if (senderId && senderId === playerId) return;
+        applyIncomingState(incomingState, 'broadcast');
+      },
+      onRequestSync: () => {
+        if (role !== 'GM') return;
+        if (lastSeenState && lastSeenState.entries.length > 0) {
+          void broadcastInitiativeToObr(lastSeenState, {
+            senderId: playerId,
+            senderRole: 'GM',
+          });
         }
-      });
-
-      const prevCount = lastSeenEntryCount;
-      const nextCount = initState.entries.length;
-      lastSeenEntryCount = nextCount;
-
-      if (prevCount === 0 && nextCount > 0) {
-        clearHudDismissedThisSession();
-        void openInitiativeHudPopover('right-of-tabs', nextCount);
-      } else if (prevCount > 0 && nextCount === 0) {
-        clearHudDismissedThisSession();
-        void closeInitiativeHudPopover();
-      }
-
-      if (initState.round > lastSeenRound && !isActionOpen) {
-        const activeName = initState.entries[initState.turnIndex]?.characterName;
-        const msg = activeName
-          ? `Round ${initState.round} started · Turn: ${activeName}`
-          : `Round ${initState.round} started`;
-        void OBR.notification.show(msg, 'INFO');
-      }
-      lastSeenRound = initState.round;
+      },
     });
 
     OBR.broadcast.onMessage(ROLL_CHANNEL, (event) => {

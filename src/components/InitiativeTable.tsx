@@ -339,15 +339,14 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
   const activeTurnEntry = liveEntries[initiativeTurnIndex];
   const activeTurnId = activeTurnEntry?.id ?? null;
   const formattedRound = String(initiativeRound).padStart(2, '0');
+  const canControlTurns = obrState.role === 'GM' || !obrState.isAvailable;
   const isOwnerOfActive = Boolean(
     activeTurnEntry &&
       (activeTurnEntry.ownerId === obrState.playerId ||
         activeTurnEntry.ownerId === 'local-player' ||
         !obrState.isAvailable)
   );
-  const canEndCurrentTurn = Boolean(
-    activeTurnEntry && (obrState.role === 'GM' || isOwnerOfActive)
-  );
+  const canEndCurrentTurn = Boolean(activeTurnEntry && canControlTurns);
 
   useEffect(() => {
     if (liveEntries.length === 0) return;
@@ -421,9 +420,9 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
           isObrConnected={obrState.isAvailable}
           spotlightOnly
           onEndTurn={endCurrentTurn}
-          onSelectTurn={setInitiativeTurnIndex}
-          onPrevTurn={prevInitiativeTurn}
-          onNextTurn={nextInitiativeTurn}
+          onSelectTurn={canControlTurns ? setInitiativeTurnIndex : undefined}
+          onPrevTurn={canControlTurns ? prevInitiativeTurn : undefined}
+          onNextTurn={canControlTurns ? nextInitiativeTurn : undefined}
         />
       )}
 
@@ -486,18 +485,20 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setShowAddForm((prev) => !prev)}
-              className={`gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                showAddForm
-                  ? 'bg-[#C62828] border-[#991B1B] text-white'
-                  : 'bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1]'
-              }`}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>NPC</span>
-            </button>
+            {canControlTurns && (
+              <button
+                type="button"
+                onClick={() => setShowAddForm((prev) => !prev)}
+                className={`gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                  showAddForm
+                    ? 'bg-[#C62828] border-[#991B1B] text-white'
+                    : 'bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1]'
+                }`}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>NPC</span>
+              </button>
+            )}
 
             {initiativeList.length > 0 && (
               <>
@@ -522,17 +523,19 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                   <span>Simpan</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearInitiative();
-                    setSaveNotice('Pertempuran diarsipkan ke Riwayat Encounter');
-                  }}
-                  title="Arsipkan & bersihkan arena initiative"
-                  className="gba-btn inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#6D5848] dark:text-[#A89786] hover:text-[#B91C1C] dark:hover:text-red-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:border-rose-300 dark:hover:border-rose-700/60 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                {canControlTurns && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearInitiative();
+                      setSaveNotice('Pertempuran diarsipkan ke Riwayat Encounter');
+                    }}
+                    title="Arsipkan & bersihkan arena initiative"
+                    className="gba-btn inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#6D5848] dark:text-[#A89786] hover:text-[#B91C1C] dark:hover:text-red-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:border-rose-300 dark:hover:border-rose-700/60 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -555,37 +558,39 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                 </span>
               </div>
 
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setInitiativeRound(initiativeRound - 1)}
-                  disabled={initiativeRound <= 1}
-                  title="Decrease Round"
-                  aria-label="Decrease Round"
-                  className="gba-btn inline-flex items-center justify-center w-7 h-7 bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] disabled:opacity-40 disabled:cursor-not-allowed text-[#231B15] dark:text-[#F3ECE1] cursor-pointer"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInitiativeRound(initiativeRound + 1)}
-                  title="Increase Round"
-                  aria-label="Increase Round"
-                  className="gba-btn inline-flex items-center justify-center w-7 h-7 bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={resetInitiativeRound}
-                  disabled={initiativeRound === 1 && initiativeTurnIndex === 0}
-                  title="Reset to Round 1, Turn 1"
-                  className="gba-btn inline-flex items-center gap-1 px-2 h-7 text-[11px] font-mono text-[#4B3B2E] dark:text-[#CFC1B2] hover:text-[#231B15] dark:hover:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>R1</span>
-                </button>
-              </div>
+              {canControlTurns && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setInitiativeRound(initiativeRound - 1)}
+                    disabled={initiativeRound <= 1}
+                    title="Decrease Round"
+                    aria-label="Decrease Round"
+                    className="gba-btn inline-flex items-center justify-center w-7 h-7 bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] disabled:opacity-40 disabled:cursor-not-allowed text-[#231B15] dark:text-[#F3ECE1] cursor-pointer"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInitiativeRound(initiativeRound + 1)}
+                    title="Increase Round"
+                    aria-label="Increase Round"
+                    className="gba-btn inline-flex items-center justify-center w-7 h-7 bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetInitiativeRound}
+                    disabled={initiativeRound === 1 && initiativeTurnIndex === 0}
+                    title="Reset to Round 1, Turn 1"
+                    className="gba-btn inline-flex items-center gap-1 px-2 h-7 text-[11px] font-mono text-[#4B3B2E] dark:text-[#CFC1B2] hover:text-[#231B15] dark:hover:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>R1</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Active Turn Summary */}
@@ -598,6 +603,11 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                   <span className="font-display text-xs font-bold text-[#92400E] dark:text-amber-300 break-words">
                     ▶ {activeTurnEntry.characterName}
                   </span>
+                  {isOwnerOfActive && obrState.isAvailable && obrState.role !== 'GM' && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#C62828] text-white font-mono text-[9px] font-bold leading-none">
+                      GILIRANMU
+                    </span>
+                  )}
                 </div>
               ) : (
                 <span className="text-xs text-[#6D5848] dark:text-[#A89786]">
@@ -609,15 +619,17 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
 
           {initiativeList.length > 0 && (
             <div className="pt-2 border-t border-[#E6DAC8] dark:border-[#3E342D] flex flex-wrap items-center justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={prevInitiativeTurn}
-                title="Previous Turn"
-                aria-label="Previous Turn"
-                className="gba-btn inline-flex items-center justify-center px-2.5 py-1.5 text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
+              {canControlTurns && (
+                <button
+                  type="button"
+                  onClick={prevInitiativeTurn}
+                  title="Previous Turn"
+                  aria-label="Previous Turn"
+                  className="gba-btn inline-flex items-center justify-center px-2.5 py-1.5 text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#1E1A17] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={endCurrentTurn}
@@ -625,21 +637,31 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                 title={
                   canEndCurrentTurn
                     ? 'Selesaikan action & tandai DONE, lalu lanjut giliran'
-                    : `Menunggu ${activeTurnEntry?.playerName || 'player'} menyelesaikan giliran`
+                    : 'Hanya DM yang dapat mengakhiri atau memajukan giliran'
                 }
-                className="gba-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                className={`gba-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold whitespace-nowrap ${
+                  canEndCurrentTurn
+                    ? 'text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer'
+                    : 'bg-[#E6DAC8] dark:bg-[#2B241F] text-[#6D5848] dark:text-[#A89786] opacity-75 cursor-not-allowed'
+                }`}
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>End Turn</span>
+                {canEndCurrentTurn ? (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Lock className="w-3.5 h-3.5" />
+                )}
+                <span>{canEndCurrentTurn ? 'End Turn' : 'Menunggu DM'}</span>
               </button>
-              <button
-                type="button"
-                onClick={nextInitiativeTurn}
-                className="gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[#92400E] dark:text-amber-200 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/60 dark:border-amber-600/60 cursor-pointer whitespace-nowrap"
-              >
-                <span>Next</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+              {canControlTurns && (
+                <button
+                  type="button"
+                  onClick={nextInitiativeTurn}
+                  className="gba-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[#92400E] dark:text-amber-200 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/60 dark:border-amber-600/60 cursor-pointer whitespace-nowrap"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -854,14 +876,16 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                 Roll {activeChar.name} ({formatSignedModifier(activeDexMod)})
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => setShowAddForm(true)}
-              className="gba-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tambah NPC / Wild Pokémon</span>
-            </button>
+            {canControlTurns && (
+              <button
+                type="button"
+                onClick={() => setShowAddForm(true)}
+                className="gba-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah NPC / Wild Pokémon</span>
+              </button>
+            )}
           </div>
         </section>
       ) : (
@@ -908,9 +932,18 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
                       <button
                         type="button"
-                        onClick={() => setInitiativeTurnIndex(idx)}
-                        title={isTurn ? 'Active Turn' : 'Set as Active Turn'}
-                        className={`gba-btn mt-1 inline-flex items-center justify-center w-8 h-8 text-xs font-mono tabular-nums shrink-0 cursor-pointer ${
+                        disabled={!canControlTurns}
+                        onClick={() => canControlTurns && setInitiativeTurnIndex(idx)}
+                        title={
+                          canControlTurns
+                            ? isTurn
+                              ? 'Active Turn'
+                              : 'Set as Active Turn'
+                            : 'Hanya DM yang dapat memindahkan giliran'
+                        }
+                        className={`gba-btn mt-1 inline-flex items-center justify-center w-8 h-8 text-xs font-mono tabular-nums shrink-0 ${
+                          canControlTurns ? 'cursor-pointer' : 'cursor-default'
+                        } ${
                           isTurn
                             ? 'bg-[#FEF3C7] dark:bg-amber-950/70 border-[#D97706] dark:border-amber-600/70 text-[#92400E] dark:text-amber-200 font-bold'
                             : 'bg-[#F7F1E4] dark:bg-[#26211D] text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
@@ -977,14 +1010,16 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => removeInitiativeEntry(entry.id)}
-                      aria-label={`Remove ${entry.characterName} from initiative`}
-                      className="w-8 h-8 inline-flex items-center justify-center text-[#8C7664] dark:text-[#8C7B6B] hover:text-[#B91C1C] dark:hover:text-red-400 shrink-0 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+                    {canControlTurns && (
+                      <button
+                        type="button"
+                        onClick={() => removeInitiativeEntry(entry.id)}
+                        aria-label={`Remove ${entry.characterName} from initiative`}
+                        className="w-8 h-8 inline-flex items-center justify-center text-[#8C7664] dark:text-[#8C7B6B] hover:text-[#B91C1C] dark:hover:text-red-400 shrink-0 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
 
                   {/* Row 2: HP Bar & AC Strip */}
@@ -1140,16 +1175,18 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
 
                     <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                       <span className="text-[11px] text-[#6D5848] dark:text-[#A89786] mr-0.5">Init</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateInitiativeScore(entry.id, entry.initiative - 1)
-                        }
-                        aria-label={`Decrease initiative for ${entry.characterName}`}
-                        className="gba-btn w-8 h-8 bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] inline-flex items-center justify-center cursor-pointer"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
+                      {canControlTurns && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateInitiativeScore(entry.id, entry.initiative - 1)
+                          }
+                          aria-label={`Decrease initiative for ${entry.characterName}`}
+                          className="gba-btn w-8 h-8 bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] inline-flex items-center justify-center cursor-pointer"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       <span
                         className={`min-w-[28px] text-center font-mono tabular-nums text-sm font-bold ${
                           isTurn ? 'text-[#92400E] dark:text-amber-300' : 'text-[#231B15] dark:text-[#F3ECE1]'
@@ -1157,16 +1194,18 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                       >
                         {entry.initiative}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateInitiativeScore(entry.id, entry.initiative + 1)
-                        }
-                        aria-label={`Increase initiative for ${entry.characterName}`}
-                        className="gba-btn w-8 h-8 bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] inline-flex items-center justify-center cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
+                      {canControlTurns && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateInitiativeScore(entry.id, entry.initiative + 1)
+                          }
+                          aria-label={`Increase initiative for ${entry.characterName}`}
+                          className="gba-btn w-8 h-8 bg-[#F7F1E4] dark:bg-[#26211D] hover:bg-[#EFE5D6] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] inline-flex items-center justify-center cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1288,8 +1327,16 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                       <div className="flex items-center gap-1.5 ml-auto shrink-0">
                         <button
                           type="button"
-                          onClick={() => handleRestoreEncounter(enc.id, enc.title)}
-                          className="gba-btn inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#92400E] dark:text-amber-200 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/50 dark:border-amber-600/60 cursor-pointer whitespace-nowrap"
+                          disabled={!canControlTurns}
+                          onClick={() =>
+                            canControlTurns && handleRestoreEncounter(enc.id, enc.title)
+                          }
+                          title={
+                            canControlTurns
+                              ? 'Muat encounter ke arena aktif'
+                              : 'Hanya DM yang dapat memuat encounter ke arena'
+                          }
+                          className="gba-btn inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#92400E] dark:text-amber-200 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/50 dark:border-amber-600/60 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
                         >
                           <Play className="w-3 h-3" />
                           <span>Muat</span>

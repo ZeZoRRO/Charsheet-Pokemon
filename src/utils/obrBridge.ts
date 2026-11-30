@@ -1,14 +1,14 @@
 import OBR from '@owlbear-rodeo/sdk';
 import {
   InitiativeBackupPayload,
-  InitiativeEntry,
   InitiativeSyncState,
   ObrState,
   RollEntry,
 } from '../types/pokemon5e';
 import {
+  normalizeRevision,
   sanitizeBackupPayload,
-  sanitizeDeployedPokemonList,
+  sanitizeInitiativeSyncState,
 } from './initiativePersistence';
 import {
   formatRollNotificationMessage,
@@ -16,6 +16,7 @@ import {
 } from './pokemon5eRules';
 
 const ROLL_CHANNEL = 'com.pokemon5e.character-sheet/rolls';
+export const INITIATIVE_CHANNEL = 'com.pokemon5e.character-sheet/initiative';
 const DICE_PLUS_CHANNEL = 'dice-plus/roll-request';
 const ROOM_ROLLS_METADATA_KEY = 'com.pokemon5e.character-sheet/shared-rolls';
 export const ROOM_INITIATIVE_METADATA_KEY =
@@ -25,6 +26,8 @@ export const PLAYER_INITIATIVE_BACKUP_KEY =
 export const HUD_POPOVER_ID = 'com.pokemon5e.character-sheet/initiative-hud';
 export const HUD_CONTROL_CHANNEL = 'pokemon5e-hud-control';
 const HUD_POSITION_STORAGE_KEY = 'pokemon5e-hud-position';
+const MAX_ROOM_SHARED_ROLLS = 20;
+
 export type HudPlacement = 'right-of-tabs' | 'below-tabs';
 export interface HudPosition {
   left: number;
@@ -49,6 +52,18 @@ export type HudControlMessage =
       type: 'HUD_ACK';
     };
 
+export type InitiativeBroadcastMessage =
+  | {
+      type: 'INITIATIVE_STATE';
+      state: InitiativeSyncState;
+      senderId?: string;
+      senderRole?: 'GM' | 'PLAYER';
+    }
+  | {
+      type: 'REQUEST_INITIATIVE_SYNC';
+      senderId?: string;
+    };
+
 export interface ObrBridgeCallbacks {
   onObrStateChange: (state: ObrState) => void;
   onRemoteRoll: (roll: RollEntry) => void;
@@ -56,6 +71,47 @@ export interface ObrBridgeCallbacks {
   onSyncInitiative: (state: InitiativeSyncState) => void;
   onSyncPlayerBackup?: (backup: InitiativeBackupPayload) => void;
   onRoomHydrated?: (roomHasInitiative: boolean, role: 'GM' | 'PLAYER') => void;
+  getCurrentInitiativeState?: () => InitiativeSyncState | null;
+}
+
+function compactRollForRoomMetadata(roll: RollEntry): RollEntry {
+  const safeAvatar =
+    typeof roll.avatarUrl === 'string' &&
+    roll.avatarUrl.length <= 240 &&
+    !roll.avatarUrl.startsWith('data:')
+      ? roll.avatarUrl
+      : undefined;
+
+  return {
+    id: roll.id,
+    timestamp: roll.timestamp,
+    rollerName: roll.rollerName,
+    ownerId: roll.ownerId,
+    characterId: roll.characterId,
+    characterName: roll.characterName,
+    label: roll.label,
+    category: roll.category,
+    ...(roll.abilityKey ? { abilityKey: roll.abilityKey } : {}),
+    rollMode: roll.rollMode,
+    visibility: roll.visibility,
+    formula: roll.formula,
+    diceRolls: Array.isArray(roll.diceRolls) ? roll.diceRolls.slice(0, 12) : [],
+    ...(typeof roll.selectedDie === 'number' ? { selectedDie: roll.selectedDie } : {}),
+    total: roll.total,
+    breakdown:
+      typeof roll.breakdown === 'string' ? roll.breakdown.slice(0, 180) : '',
+    isCrit: Boolean(roll.isCrit),
+    isFumble: Boolean(roll.isFumble),
+    ...(roll.moveType ? { moveType: roll.moveType } : {}),
+    ...(typeof roll.dexMod === 'number' ? { dexMod: roll.dexMod } : {}),
+    ...(safeAvatar ? { avatarUrl: safeAvatar } : {}),
+    ...(roll.hpText ? { hpText: roll.hpText } : {}),
+    ...(typeof roll.ac === 'number' ? { ac: roll.ac } : {}),
+    ...(roll.statusCondition ? { statusCondition: roll.statusCondition } : {}),
+    ...(roll.statusNote ? { statusNote: roll.statusNote.slice(0, 100) } : {}),
+    ...(typeof roll.profBonus === 'number' ? { profBonus: roll.profBonus } : {}),
+    source: roll.source,
+  };
 }
 
 function extractRoomRolls(metadata: Record<string, unknown>, localPlayerId: string): RollEntry[] {
@@ -76,61 +132,109 @@ function extractRoomRolls(metadata: Record<string, unknown>, localPlayerId: stri
 export function extractRoomInitiative(
   metadata: Record<string, unknown>
 ): InitiativeSyncState | null {
-  const raw = metadata[ROOM_INITIATIVE_METADATA_KEY];
-  if (!raw || typeof raw !== 'object') return null;
-
-  const candidate = raw as Partial<InitiativeSyncState>;
-  if (!Array.isArray(candidate.entries) || typeof candidate.updatedAt !== 'string') {
-    return null;
-  }
-
-  const visibleEntries = candidate.entries.filter(
-    (item): item is InitiativeEntry =>
-      Boolean(
-        item &&
-          typeof item === 'object' &&
-          typeof item.id === 'string' &&
-          typeof item.characterName === 'string' &&
-          typeof item.initiative === 'number' &&
-          item.visibility === 'visible'
-      )
-  ).map((item) => ({
-    ...item,
-    avatarUrl: typeof item.avatarUrl === 'string' ? item.avatarUrl : undefined,
-    profBonus:
-      typeof item.profBonus === 'number' && Number.isFinite(item.profBonus)
-        ? item.profBonus
-        : undefined,
-    deployedPokemon: sanitizeDeployedPokemonList(item.deployedPokemon),
-    hasActed: Boolean(item.hasActed),
-  }));
-
-  const rawRound = typeof candidate.round === 'number' && Number.isFinite(candidate.round)
-    ? candidate.round
-    : 1;
-  const round = Math.max(1, Math.floor(rawRound));
-
-  const rawTurnIndex =
-    typeof candidate.turnIndex === 'number' && Number.isFinite(candidate.turnIndex)
-      ? Math.floor(candidate.turnIndex)
-      : 0;
-  const turnIndex =
-    visibleEntries.length > 0
-      ? Math.max(0, Math.min(rawTurnIndex, visibleEntries.length - 1))
-      : 0;
-
-  return {
-    entries: visibleEntries,
-    turnIndex,
-    round,
-    updatedAt: candidate.updatedAt,
-  };
+  return sanitizeInitiativeSyncState(metadata[ROOM_INITIATIVE_METADATA_KEY], false);
 }
 
 export function extractPlayerInitiativeBackup(
   metadata: Record<string, unknown>
 ): InitiativeBackupPayload | null {
   return sanitizeBackupPayload(metadata[PLAYER_INITIATIVE_BACKUP_KEY], true);
+}
+
+export function buildVisibleInitiativePayload(
+  state: InitiativeSyncState,
+  fallbackRole?: 'GM' | 'PLAYER'
+): InitiativeSyncState {
+  const visibleEntries = state.entries.filter((entry) => entry.visibility === 'visible');
+  const activeEntryId = state.entries[state.turnIndex]?.id;
+  const matchedVisibleIndex = activeEntryId
+    ? visibleEntries.findIndex((entry) => entry.id === activeEntryId)
+    : -1;
+  const visibleTurnIndex =
+    visibleEntries.length === 0
+      ? 0
+      : matchedVisibleIndex >= 0
+        ? matchedVisibleIndex
+        : Math.max(0, Math.min(state.turnIndex, visibleEntries.length - 1));
+
+  const resolvedRole = state.authorRole ?? fallbackRole;
+  return {
+    entries: visibleEntries,
+    turnIndex: visibleTurnIndex,
+    round: Math.max(1, Math.floor(state.round || 1)),
+    updatedAt: state.updatedAt || new Date().toISOString(),
+    revision: normalizeRevision(state.revision),
+    ...(resolvedRole ? { authorRole: resolvedRole } : {}),
+  };
+}
+
+export async function broadcastInitiativeToObr(
+  state: InitiativeSyncState,
+  options?: { senderId?: string; senderRole?: 'GM' | 'PLAYER' }
+): Promise<void> {
+  if (!OBR.isAvailable || !OBR.isReady) return;
+  const payload = buildVisibleInitiativePayload(state, options?.senderRole);
+  const message: InitiativeBroadcastMessage = {
+    type: 'INITIATIVE_STATE',
+    state: payload,
+    ...(options?.senderId ? { senderId: options.senderId } : {}),
+    ...(options?.senderRole ? { senderRole: options.senderRole } : {}),
+  };
+  try {
+    await OBR.broadcast.sendMessage(INITIATIVE_CHANNEL, message, {
+      destination: 'REMOTE',
+    });
+  } catch {
+    // Ignore broadcast failure if disconnected
+  }
+}
+
+export async function requestInitiativeSyncFromObr(senderId?: string): Promise<void> {
+  if (!OBR.isAvailable || !OBR.isReady) return;
+  const message: InitiativeBroadcastMessage = {
+    type: 'REQUEST_INITIATIVE_SYNC',
+    ...(senderId ? { senderId } : {}),
+  };
+  try {
+    await OBR.broadcast.sendMessage(INITIATIVE_CHANNEL, message, {
+      destination: 'REMOTE',
+    });
+  } catch {
+    // Ignore broadcast failure if disconnected
+  }
+}
+
+export function subscribeInitiativeBroadcast(handlers: {
+  onState: (state: InitiativeSyncState, senderId?: string, senderRole?: 'GM' | 'PLAYER') => void;
+  onRequestSync?: (senderId?: string) => void;
+}): () => void {
+  if (!OBR.isAvailable) return () => {};
+
+  return OBR.broadcast.onMessage(INITIATIVE_CHANNEL, (event) => {
+    const raw = event.data as InitiativeBroadcastMessage | undefined;
+    if (!raw || typeof raw !== 'object') return;
+
+    if (raw.type === 'REQUEST_INITIATIVE_SYNC') {
+      handlers.onRequestSync?.(typeof raw.senderId === 'string' ? raw.senderId : undefined);
+      return;
+    }
+
+    if (raw.type === 'INITIATIVE_STATE') {
+      const cleaned = sanitizeInitiativeSyncState(raw.state, false);
+      if (!cleaned) return;
+      const role =
+        cleaned.authorRole ??
+        (raw.senderRole === 'GM' || raw.senderRole === 'PLAYER' ? raw.senderRole : undefined);
+      handlers.onState(
+        {
+          ...cleaned,
+          ...(role ? { authorRole: role } : {}),
+        },
+        typeof raw.senderId === 'string' ? raw.senderId : undefined,
+        role
+      );
+    }
+  });
 }
 
 export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
@@ -149,6 +253,7 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
   let unsubPlayer: (() => void) | undefined;
   let unsubParty: (() => void) | undefined;
   let unsubBroadcast: (() => void) | undefined;
+  let unsubInitBroadcast: (() => void) | undefined;
   let unsubRoomMeta: (() => void) | undefined;
 
   let currentState: ObrState = {
@@ -192,6 +297,10 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
         callbacks.onSyncInitiative(roomInitiative);
       }
       callbacks.onRoomHydrated?.(Boolean(roomInitiative && roomInitiative.entries.length > 0), role);
+
+      if (role === 'PLAYER' && (!roomInitiative || roomInitiative.entries.length === 0)) {
+        void requestInitiativeSyncFromObr(id);
+      }
     } catch {
       // Ignore transient OBR readiness issues
     }
@@ -233,6 +342,23 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
       }
     });
 
+    unsubInitBroadcast = subscribeInitiativeBroadcast({
+      onState: (incomingState, senderId) => {
+        if (senderId && senderId === currentState.playerId) return;
+        callbacks.onSyncInitiative(incomingState);
+      },
+      onRequestSync: () => {
+        if (currentState.role !== 'GM') return;
+        const latest = callbacks.getCurrentInitiativeState?.();
+        if (latest && latest.entries.length > 0) {
+          void broadcastInitiativeToObr(latest, {
+            senderId: currentState.playerId,
+            senderRole: 'GM',
+          });
+        }
+      },
+    });
+
     unsubBroadcast = OBR.broadcast.onMessage(ROLL_CHANNEL, (event) => {
       const payload = event.data as RollEntry | undefined;
       if (!payload || typeof payload !== 'object' || !payload.id) {
@@ -260,41 +386,59 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
     unsubPlayer?.();
     unsubParty?.();
     unsubRoomMeta?.();
+    unsubInitBroadcast?.();
     unsubBroadcast?.();
   };
 }
 
-export async function syncInitiativeToObr(state: InitiativeSyncState): Promise<void> {
+export async function syncInitiativeToObr(
+  state: InitiativeSyncState,
+  options?: {
+    broadcast?: boolean;
+    skipRoomMetadata?: boolean;
+    senderId?: string;
+    senderRole?: 'GM' | 'PLAYER';
+  }
+): Promise<void> {
   if (!OBR.isAvailable || !OBR.isReady) {
     return;
   }
 
-  // Never leak hidden GM initiative entries into shared room metadata
-  const visibleEntries = state.entries.filter((entry) => entry.visibility === 'visible');
-  const activeEntryId = state.entries[state.turnIndex]?.id;
-  const matchedVisibleIndex = activeEntryId
-    ? visibleEntries.findIndex((entry) => entry.id === activeEntryId)
-    : -1;
-  const visibleTurnIndex =
-    visibleEntries.length === 0
-      ? 0
-      : matchedVisibleIndex >= 0
-        ? matchedVisibleIndex
-        : Math.max(0, Math.min(state.turnIndex, visibleEntries.length - 1));
+  const payload = buildVisibleInitiativePayload(state, options?.senderRole);
+  const shouldBroadcast = options?.broadcast !== false;
 
-  const payload: InitiativeSyncState = {
-    entries: visibleEntries,
-    turnIndex: visibleTurnIndex,
-    round: Math.max(1, Math.floor(state.round)),
-    updatedAt: state.updatedAt || new Date().toISOString(),
-  };
+  if (shouldBroadcast) {
+    await broadcastInitiativeToObr(payload, {
+      senderId: options?.senderId,
+      senderRole: payload.authorRole ?? options?.senderRole,
+    });
+  }
+
+  if (options?.skipRoomMetadata) {
+    return;
+  }
 
   try {
     await OBR.room.setMetadata({
       [ROOM_INITIATIVE_METADATA_KEY]: payload,
     });
   } catch {
-    // Ignore room metadata write error if disconnected
+    // If room metadata write fails due to legacy shared-rolls quota bloat, trim rolls and retry
+    try {
+      const meta = await OBR.room.getMetadata().catch(() => ({} as Record<string, unknown>));
+      const existingRolls = Array.isArray(meta[ROOM_ROLLS_METADATA_KEY])
+        ? (meta[ROOM_ROLLS_METADATA_KEY] as RollEntry[])
+            .filter((r) => r && typeof r === 'object' && r.id && r.visibility === 'visible')
+            .slice(0, 10)
+            .map(compactRollForRoomMetadata)
+        : [];
+      await OBR.room.setMetadata({
+        [ROOM_ROLLS_METADATA_KEY]: existingRolls,
+        [ROOM_INITIATIVE_METADATA_KEY]: payload,
+      });
+    } catch {
+      // Ignore room metadata write error if disconnected or player write is restricted
+    }
   }
 }
 
@@ -312,7 +456,7 @@ export async function syncPlayerInitiativeBackupToObr(
     await OBR.player.setMetadata({
       [PLAYER_INITIATIVE_BACKUP_KEY]: {
         active: clean.active,
-        savedEncounters: clean.savedEncounters.slice(0, 12),
+        savedEncounters: clean.savedEncounters.slice(0, 8),
       },
     });
   } catch {
@@ -340,16 +484,21 @@ export async function broadcastRollToObr(
       destination: 'REMOTE',
     });
 
-    // 2. Persist visible rolls in Owlbear Room Metadata so late-opening players/GM still get History & Initiative
+    // 2. Persist compact visible rolls in Owlbear Room Metadata so late-opening players/GM still get History
     if (roll.visibility === 'visible') {
       try {
         const meta = await OBR.room.getMetadata();
         const existing = Array.isArray(meta[ROOM_ROLLS_METADATA_KEY])
-          ? (meta[ROOM_ROLLS_METADATA_KEY] as RollEntry[]).filter(
-              (r) => r && typeof r === 'object' && r.id && r.id !== roll.id
-            )
+          ? (meta[ROOM_ROLLS_METADATA_KEY] as RollEntry[])
+              .filter(
+                (r) => r && typeof r === 'object' && r.id && r.id !== roll.id
+              )
+              .map(compactRollForRoomMetadata)
           : [];
-        const updated = [roll, ...existing].slice(0, 60);
+        const updated = [compactRollForRoomMetadata(roll), ...existing].slice(
+          0,
+          MAX_ROOM_SHARED_ROLLS
+        );
         await OBR.room.setMetadata({
           [ROOM_ROLLS_METADATA_KEY]: updated,
         });
