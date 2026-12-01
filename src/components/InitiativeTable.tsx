@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Dices,
   Edit2,
+  Flag,
   History,
   Lock,
   Minus,
@@ -145,12 +146,26 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
   const [hudPlacement, setHudPlacement] = useState<HudPlacement>('right-of-tabs');
   const mainScrollRef = useRef<HTMLElement>(null);
   const tableScrollRef = useRef<HTMLDivElement>(null);
+  const prevInitCountRef = useRef<number>(initiativeList.length);
 
   useEffect(() => {
     if (!saveNotice) return;
-    const timer = setTimeout(() => setSaveNotice(null), 2600);
+    const timer = setTimeout(() => setSaveNotice(null), 3000);
     return () => clearTimeout(timer);
   }, [saveNotice]);
+
+  useEffect(() => {
+    const prevCount = prevInitCountRef.current;
+    prevInitCountRef.current = initiativeList.length;
+    if (
+      prevCount > 0 &&
+      initiativeList.length === 0 &&
+      obrState.isAvailable &&
+      obrState.role !== 'GM'
+    ) {
+      setSaveNotice('Pertempuran selesai · Arena dibersihkan oleh DM');
+    }
+  }, [initiativeList.length, obrState.isAvailable, obrState.role]);
 
   useEffect(() => {
     if (!obrState.isAvailable || !obrState.isReady) return;
@@ -227,6 +242,22 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
       setSaveNotice(`Disimpan: ${saved.title}`);
       setEncounterTitleInput('');
       setShowSaveForm(false);
+    }
+  };
+
+  const handleFinishAndArchive = async () => {
+    clearInitiative();
+    setShowAddForm(false);
+    setShowSaveForm(false);
+    setSaveNotice('Pertempuran selesai · Diarsipkan & dibersihkan untuk semua');
+    try {
+      sessionStorage.removeItem('pokemon5e-hud-dismissed-session');
+    } catch {
+      // Ignore storage error
+    }
+    if (obrState.isAvailable) {
+      await closeInitiativeHudPopover();
+      setHudOpen(false);
     }
   };
 
@@ -510,14 +541,12 @@ export function InitiativeTable({ onSelectPokemonSheet }: InitiativeTableProps) 
                 {canControlTurns && (
                   <button
                     type="button"
-                    onClick={() => {
-                      clearInitiative();
-                      setSaveNotice('Pertempuran diarsipkan ke Riwayat Encounter');
-                    }}
-                    title="Arsipkan & bersihkan arena initiative"
-                    className="gba-btn inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#6D5848] dark:text-[#A89786] hover:text-[#B91C1C] dark:hover:text-red-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:border-rose-300 dark:hover:border-rose-700/60 cursor-pointer"
+                    onClick={() => void handleFinishAndArchive()}
+                    title="Selesaikan pertempuran, arsipkan ke riwayat, dan bersihkan arena untuk semua player"
+                    className="gba-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#B91C1C] dark:text-red-300 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:border-rose-300 dark:hover:border-rose-700/60 cursor-pointer whitespace-nowrap"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Flag className="w-3.5 h-3.5" />
+                    <span>Selesai &amp; Arsipkan</span>
                   </button>
                 )}
               </>

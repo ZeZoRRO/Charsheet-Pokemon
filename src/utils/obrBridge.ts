@@ -168,6 +168,7 @@ export function buildVisibleInitiativePayload(
     updatedAt: state.updatedAt || new Date().toISOString(),
     revision: normalizeRevision(state.revision),
     ...(resolvedRole ? { authorRole: resolvedRole } : {}),
+    ...(state.clearedAt ? { clearedAt: state.clearedAt } : {}),
   };
 }
 
@@ -268,6 +269,8 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
     partyCount: 1,
   };
 
+  let lastRoomInitSnapshot = '';
+
   const syncPlayerAndRoom = async () => {
     try {
       const [id, name, role, party, roomMeta, playerMeta] = await Promise.all([
@@ -289,7 +292,14 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
       callbacks.onObrStateChange(currentState);
       const playerBackup = extractPlayerInitiativeBackup(playerMeta);
       if (playerBackup) {
-        callbacks.onSyncPlayerBackup?.(playerBackup);
+        const normalizedBackup: InitiativeBackupPayload =
+          role !== 'GM'
+            ? {
+                ...playerBackup,
+                active: { ...playerBackup.active, authorRole: 'PLAYER' },
+              }
+            : playerBackup;
+        callbacks.onSyncPlayerBackup?.(normalizedBackup);
       }
       const roomRolls = extractRoomRolls(roomMeta, id);
       if (roomRolls.length > 0) {
@@ -297,6 +307,7 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
       }
       const roomInitiative = extractRoomInitiative(roomMeta);
       if (roomInitiative) {
+        lastRoomInitSnapshot = JSON.stringify(roomInitiative);
         callbacks.onSyncInitiative(roomInitiative);
       }
       callbacks.onRoomHydrated?.(Boolean(roomInitiative && roomInitiative.entries.length > 0), role);
@@ -341,7 +352,11 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
       }
       const roomInitiative = extractRoomInitiative(metadata);
       if (roomInitiative) {
-        callbacks.onSyncInitiative(roomInitiative);
+        const serialized = JSON.stringify(roomInitiative);
+        if (serialized !== lastRoomInitSnapshot) {
+          lastRoomInitSnapshot = serialized;
+          callbacks.onSyncInitiative(roomInitiative);
+        }
       }
     });
 
@@ -353,7 +368,13 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
       onRequestSync: () => {
         if (currentState.role !== 'GM') return;
         const latest = callbacks.getCurrentInitiativeState?.();
-        if (latest && latest.entries.length > 0) {
+        if (
+          latest &&
+          (latest.entries.length > 0 ||
+            Boolean(latest.clearedAt) ||
+            normalizeRevision(latest.revision) > 0 ||
+            Boolean(latest.updatedAt))
+        ) {
           void broadcastInitiativeToObr(latest, {
             senderId: currentState.playerId,
             senderRole: 'GM',
@@ -368,14 +389,15 @@ export function initObrBridge(callbacks: ObrBridgeCallbacks): () => void {
         return;
       }
 
-      // Enforce hidden roll privacy:
-      // Hidden rolls are only visible to the GM and the rolling player.
-      if (
-        payload.visibility === 'hidden' &&
-        currentState.role !== 'GM' &&
-        payload.ownerId !== currentState.playerId
-      ) {
-        return;
+      // Enforce strict hidden roll privacy:
+      // Remote hidden rolls are only visible to a verified GM, and GM hidden rolls are never broadcast remotely.
+      if (payload.visibility === 'hidden') {
+        if (!currentState.isReady || currentState.role !== 'GM') {
+          return;
+        }
+        if (payload.ownerRole === 'GM') {
+          return;
+        }
       }
 
       callbacks.onRemoteRoll({
@@ -469,7 +491,8 @@ export async function syncPlayerInitiativeBackupToObr(
 
 export async function broadcastRollToObr(
   roll: RollEntry,
-  syncDicePlus: boolean
+  syncDicePlus: boolean,
+  senderRole?: 'GM' | 'PLAYER'
 ): Promise<void> {
   if (!OBR.isAvailable || !OBR.isReady) {
     return;
@@ -480,12 +503,27 @@ export async function broadcastRollToObr(
     roll.rollerName && roll.rollerName !== roll.characterName
       ? `${roll.rollerName} (${roll.characterName})`
       : roll.characterName;
+  const resolvedRole = roll.ownerRole ?? senderRole;
+  const isHiddenGmRoll = roll.visibility === 'hidden' && resolvedRole === 'GM';
 
   try {
-    // 1. Real-time broadcast to all other players and GM (triggers background.ts notification)
-    await OBR.broadcast.sendMessage(ROLL_CHANNEL, roll, {
-      destination: 'REMOTE',
-    });
+    // 1. Real-time broadcast to remote peers:
+    //    - Visible rolls go to everyone.
+    //    - Player hidden rolls go remotely so GM receives them (other players reject them).
+    //    - GM hidden rolls stay strictly local to the GM and are NEVER sent over the network.
+    if (!isHiddenGmRoll) {
+      const { tabSessionId: _omitTab, ...wireRoll } = roll;
+      await OBR.broadcast.sendMessage(
+        ROLL_CHANNEL,
+        {
+          ...wireRoll,
+          ...(resolvedRole ? { ownerRole: resolvedRole } : {}),
+        },
+        {
+          destination: 'REMOTE',
+        }
+      );
+    }
 
     // 2. Persist compact visible rolls in Owlbear Room Metadata so late-opening players/GM still get History
     if (roll.visibility === 'visible') {
@@ -524,7 +562,7 @@ export async function broadcastRollToObr(
       );
     }
 
-    // 4. Local confirmation toast for the rolling player
+    // 4. Local confirmation toast for the rolling player/GM
     await OBR.notification.show(
       formatRollNotificationMessage(roll),
       roll.isCrit ? 'SUCCESS' : roll.isFumble ? 'ERROR' : 'INFO'

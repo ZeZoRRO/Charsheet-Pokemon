@@ -153,6 +153,10 @@ export function sanitizeInitiativeSyncState(
     candidate.authorRole === 'GM' || candidate.authorRole === 'PLAYER'
       ? candidate.authorRole
       : undefined;
+  const clearedAt =
+    typeof candidate.clearedAt === 'string' && candidate.clearedAt.trim()
+      ? candidate.clearedAt
+      : undefined;
 
   return {
     entries,
@@ -161,6 +165,7 @@ export function sanitizeInitiativeSyncState(
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : '',
     revision,
     ...(authorRole ? { authorRole } : {}),
+    ...(clearedAt ? { clearedAt } : {}),
   };
 }
 
@@ -238,6 +243,7 @@ export function areInitiativeStatesEquivalent(
 ): boolean {
   if (!a || !b) return false;
   if (a.round !== b.round || a.turnIndex !== b.turnIndex) return false;
+  if ((a.clearedAt || '') !== (b.clearedAt || '')) return false;
   if (a.entries.length !== b.entries.length) return false;
 
   for (let i = 0; i < a.entries.length; i += 1) {
@@ -273,17 +279,33 @@ export function pickNewerInitiativeState(
   if (!local && remote) return 'remote';
   if (!local || !remote) return 'equal';
 
-  // Never let empty wipe non-empty unless it carries an explicit newer revision/timestamp
+  // Never let empty wipe non-empty unless it carries an explicit newer revision/timestamp or authoritative GM clear
   const localRev = normalizeRevision(local.revision);
   const remoteRev = normalizeRevision(remote.revision);
+  const localMs = parseTimestampMs(local.updatedAt);
+  const remoteMs = parseTimestampMs(remote.updatedAt);
+  const localClearedMs = parseTimestampMs(local.clearedAt);
+  const remoteClearedMs = parseTimestampMs(remote.clearedAt);
+
+  // Authoritative GM clear ("Selesai & Arsipkan") overrides stale non-empty states when newer
+  if (
+    options?.preferRemoteAuthoritative &&
+    remote.authorRole === 'GM' &&
+    remote.entries.length === 0 &&
+    remoteClearedMs > localClearedMs &&
+    (remoteRev > localRev || local.authorRole !== 'GM' || remoteClearedMs > localMs)
+  ) {
+    return 'remote';
+  }
 
   if (remoteRev !== localRev) {
     if (remoteRev > localRev) return 'remote';
-    // Even if localRev is somehow higher, an explicit GM-authored remote update beats non-GM local state
+    // Even if localRev is somehow higher, an explicit GM-authored remote update beats stale non-GM local state
     if (
       options?.preferRemoteAuthoritative &&
       remote.authorRole === 'GM' &&
-      local.authorRole !== 'GM'
+      local.authorRole !== 'GM' &&
+      (remoteMs >= localMs || remote.entries.length > 0 || remoteClearedMs > localMs)
     ) {
       return 'remote';
     }
@@ -301,9 +323,6 @@ export function pickNewerInitiativeState(
   }
 
   // Fallback for legacy states without revisions: compare timestamps
-  const localMs = parseTimestampMs(local.updatedAt);
-  const remoteMs = parseTimestampMs(remote.updatedAt);
-
   if (localMs > remoteMs) {
     // When clocks are skewed across devices, an authoritative remote snapshot with different state wins if requested
     if (
@@ -352,6 +371,9 @@ function readLocalStorageBackup(): InitiativeBackupPayload | null {
           initiativeTurnIndex?: unknown;
           initiativeRound?: unknown;
           initiativeUpdatedAt?: unknown;
+          initiativeRevision?: unknown;
+          initiativeAuthorRole?: unknown;
+          initiativeClearedAt?: unknown;
           savedEncounters?: unknown;
         };
       };
@@ -363,6 +385,9 @@ function readLocalStorageBackup(): InitiativeBackupPayload | null {
             turnIndex: st.initiativeTurnIndex,
             round: st.initiativeRound,
             updatedAt: st.initiativeUpdatedAt,
+            revision: st.initiativeRevision,
+            authorRole: st.initiativeAuthorRole,
+            clearedAt: st.initiativeClearedAt,
           },
           true
         );

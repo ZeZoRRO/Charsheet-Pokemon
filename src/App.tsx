@@ -1,6 +1,6 @@
 import OBR from '@owlbear-rodeo/sdk';
 import { CheckCircle2, History, ListOrdered, ScrollText, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AddPokemonModal } from './components/AddPokemonModal';
 import { CharacterSheet } from './components/CharacterSheet';
 import { ImportPoke5eModal } from './components/ImportPoke5eModal';
@@ -19,6 +19,7 @@ import { syncAllLinkedPokemonTokens } from './utils/obrTokenSync';
 import {
   formatCompactRollDetail,
   getRollCategoryLabel,
+  isRollVisibleToViewer,
 } from './utils/pokemon5eRules';
 
 export default function App() {
@@ -45,7 +46,12 @@ export default function App() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [dismissedRollId, setDismissedRollId] = useState<string | null>(null);
 
-  const latestRollId = rollLog[0]?.id;
+  const visibleRollLog = useMemo(
+    () => rollLog.filter((roll) => isRollVisibleToViewer(roll, obrState)),
+    [rollLog, obrState]
+  );
+
+  const latestRollId = visibleRollLog[0]?.id;
   const prevLatestIdRef = useRef<string | undefined>(latestRollId);
 
   // Hydrate IndexedDB / localStorage backup & initialize Owlbear Rodeo SDK bridge
@@ -79,6 +85,7 @@ export default function App() {
           updatedAt: s.initiativeUpdatedAt || '',
           revision: s.initiativeRevision,
           authorRole: s.initiativeAuthorRole ?? (s.obrState.role === 'GM' ? 'GM' : 'PLAYER'),
+          ...(s.initiativeClearedAt ? { clearedAt: s.initiativeClearedAt } : {}),
         };
       },
     });
@@ -190,7 +197,7 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const latestRoll = rollLog[0];
+  const latestRoll = visibleRollLog[0];
   const currentTurn = initiativeList[initiativeTurnIndex];
   const canQuickEndTurn = Boolean(
     currentTurn && (obrState.role === 'GM' || !obrState.isAvailable)
@@ -271,7 +278,7 @@ export default function App() {
             )}
             <span>History</span>
             <span className="font-mono tabular-nums text-[11px] text-[#6D5848] dark:text-[#A89786]">
-              ({rollLog.length})
+              ({visibleRollLog.length})
             </span>
             {unreadCount > 0 && (
               <span className="font-mono tabular-nums text-[10px] font-bold bg-[#FEF3C7] dark:bg-amber-950/70 border border-[#D97706] dark:border-amber-700 text-[#92400E] dark:text-amber-300 px-1.5 py-0.5 rounded leading-none">
@@ -515,9 +522,9 @@ export default function App() {
                   +{unreadCount}
                 </span>
               ) : (
-                rollLog.length > 0 && (
+                visibleRollLog.length > 0 && (
                   <span className="ml-1 font-mono tabular-nums text-[10px] text-[#6D5848] dark:text-[#A89786]">
-                    {rollLog.length}
+                    {visibleRollLog.length}
                   </span>
                 )
               )}

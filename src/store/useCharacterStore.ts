@@ -67,6 +67,8 @@ import {
   formatEndTurnDamageSummary,
   getPokemonArtworkUrl,
   getProficiencyBonus,
+  getTabSessionId,
+  isRollVisibleToViewer,
   isStatusConditionActive,
   normalizeTrainerItems,
   syncPokeballsFromItems,
@@ -493,10 +495,13 @@ function buildBackupPayloadFromState(state: {
   initiativeUpdatedAt?: string;
   initiativeRevision?: number;
   initiativeAuthorRole?: 'GM' | 'PLAYER';
+  initiativeClearedAt?: string;
   obrState?: ObrState;
   savedEncounters: SavedEncounter[];
 }): InitiativeBackupPayload {
-  const authorRole = state.initiativeAuthorRole ?? resolveAuthorRole(state.obrState);
+  const ownRole = resolveAuthorRole(state.obrState);
+  const authorRole =
+    ownRole === 'PLAYER' ? 'PLAYER' : (state.initiativeAuthorRole ?? 'GM');
   return {
     active: {
       entries: state.initiativeList,
@@ -505,6 +510,7 @@ function buildBackupPayloadFromState(state: {
       updatedAt: state.initiativeUpdatedAt || '',
       revision: normalizeRevision(state.initiativeRevision),
       authorRole,
+      ...(state.initiativeClearedAt ? { clearedAt: state.initiativeClearedAt } : {}),
     },
     savedEncounters: state.savedEncounters,
   };
@@ -518,6 +524,7 @@ function persistAllInitiativeLayers(
     initiativeUpdatedAt?: string;
     initiativeRevision?: number;
     initiativeAuthorRole?: 'GM' | 'PLAYER';
+    initiativeClearedAt?: string;
     obrState?: ObrState;
     savedEncounters: SavedEncounter[];
   },
@@ -606,6 +613,7 @@ interface CharacterStoreState {
   initiativeUpdatedAt?: string;
   initiativeRevision: number;
   initiativeAuthorRole?: 'GM' | 'PLAYER';
+  initiativeClearedAt?: string;
   savedEncounters: SavedEncounter[];
 
   // Selection & Controls
@@ -724,16 +732,17 @@ export const useCharacterStore = create<CharacterStoreState>()(
       initiativeUpdatedAt: undefined,
       initiativeRevision: 0,
       initiativeAuthorRole: undefined,
+      initiativeClearedAt: undefined,
       savedEncounters: [],
       importHistory: [],
       bagSyncStatus: 'idle',
       bagSyncMessage: null,
       obrState: {
-        isAvailable: false,
+        isAvailable: OBR.isAvailable,
         isReady: false,
         playerId: 'local-player',
         playerName: 'Local Trainer',
-        role: 'GM',
+        role: OBR.isAvailable ? 'PLAYER' : 'GM',
         partyCount: 1,
       },
 
@@ -745,7 +754,13 @@ export const useCharacterStore = create<CharacterStoreState>()(
         }),
       setRollVisibility: (rollVisibility) => set({ rollVisibility }),
       setDiceIntegrationMode: (diceIntegrationMode) => set({ diceIntegrationMode }),
-      setObrState: (obrState) => set({ obrState }),
+      setObrState: (obrState) =>
+        set((state) => ({
+          obrState,
+          rollLog: state.rollLog.filter((roll) =>
+            isRollVisibleToViewer(roll, obrState)
+          ),
+        })),
 
       updateTrainer: (patch) => {
         let syncedInitiative = false;
@@ -2196,7 +2211,12 @@ export const useCharacterStore = create<CharacterStoreState>()(
           ownerId: obrState.playerId || 'local-player',
         });
 
-        let entry: RollEntry = rawEntry;
+        const ownerRole = resolveAuthorRole(obrState);
+        let entry: RollEntry = {
+          ...rawEntry,
+          ownerRole,
+          tabSessionId: getTabSessionId(),
+        };
         if (rollingMon && isStatusConditionActive(rollingMon.statusCondition)) {
           entry = {
             ...entry,
@@ -2249,6 +2269,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
             rollLog: [entry, ...state.rollLog].slice(0, 120),
             ...(didConsumeCustomMod ? { customRollModifier: 0 } : {}),
             ...(initiativePatch ?? {}),
+            ...(initiativePatch && initiativePatch.initiativeList.length > 0
+              ? { initiativeClearedAt: undefined }
+              : {}),
             ...(initiativePatch && entry.visibility === 'visible'
               ? {
                   initiativeUpdatedAt: now,
@@ -2262,10 +2285,15 @@ export const useCharacterStore = create<CharacterStoreState>()(
         if (entry.category === 'initiative') {
           persistAllInitiativeLayers(get(), {
             skipObrRoom: entry.visibility !== 'visible',
+            skipBroadcast: entry.visibility !== 'visible',
           });
         }
 
-        void broadcastRollToObr(entry, diceIntegrationMode === 'obr-dice-plus');
+        void broadcastRollToObr(
+          entry,
+          diceIntegrationMode === 'obr-dice-plus',
+          ownerRole
+        );
         return entry;
       },
 
@@ -2276,8 +2304,10 @@ export const useCharacterStore = create<CharacterStoreState>()(
           if (state.rollLog.some((r) => r.id === roll.id)) return state;
           if (
             roll.visibility === 'hidden' &&
-            state.obrState.role !== 'GM' &&
-            roll.ownerId !== state.obrState.playerId
+            state.obrState.isAvailable &&
+            (!state.obrState.isReady ||
+              state.obrState.role !== 'GM' ||
+              roll.ownerRole === 'GM')
           ) {
             return state;
           }
@@ -2294,6 +2324,10 @@ export const useCharacterStore = create<CharacterStoreState>()(
             ...(initiativePatch ?? {}),
             ...(initiativePatch
               ? {
+                  initiativeClearedAt:
+                    initiativePatch.initiativeList.length > 0
+                      ? undefined
+                      : state.initiativeClearedAt,
                   initiativeUpdatedAt: nextNow,
                   initiativeRevision: nextRevision(state.initiativeRevision),
                   ...(state.obrState.role === 'GM'
@@ -2333,7 +2367,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
             .slice(0, 120);
 
           // Only reconstruct initiative from historical rolls if no authoritative initiative state exists yet
-          if (state.initiativeList.length > 0 || state.initiativeUpdatedAt) {
+          if (state.initiativeList.length > 0 || state.initiativeUpdatedAt || state.initiativeClearedAt) {
             return { rollLog: combinedLog };
           }
 
@@ -2422,6 +2456,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeUpdatedAt: now,
             initiativeRevision: nextRevision(state.initiativeRevision),
             initiativeAuthorRole: resolveAuthorRole(state.obrState),
+            initiativeClearedAt: undefined,
           };
         });
         persistAllInitiativeLayers(get());
@@ -2585,6 +2620,10 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeUpdatedAt: now,
             initiativeRevision: nextRevision(state.initiativeRevision),
             initiativeAuthorRole: resolveAuthorRole(state.obrState),
+            initiativeClearedAt:
+              filtered.length === 0
+                ? now
+                : undefined,
           };
         });
         persistAllInitiativeLayers(get());
@@ -2727,6 +2766,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
                 isFumble: ev.hpAfter <= 0,
                 statusCondition: ev.statusLabel,
                 statusNote: `End Turn · ${ev.statusShortCode} -${ev.amount} Dmg`,
+                ownerRole: authorRole,
+                tabSessionId: getTabSessionId(),
                 source: 'local',
               });
 
@@ -2925,6 +2966,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeUpdatedAt: now,
             initiativeRevision: nextRevision(state.initiativeRevision),
             initiativeAuthorRole: resolveAuthorRole(state.obrState),
+            initiativeClearedAt: now,
             savedEncounters: nextHistory,
           };
         });
@@ -3021,6 +3063,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeUpdatedAt: now,
             initiativeRevision: nextRevision(state.initiativeRevision),
             initiativeAuthorRole: resolveAuthorRole(state.obrState),
+            initiativeClearedAt: entries.length === 0 ? now : undefined,
             savedEncounters: nextHistory.map((item) =>
               item.id === id ? { ...item, updatedAt: now } : item
             ),
@@ -3066,14 +3109,23 @@ export const useCharacterStore = create<CharacterStoreState>()(
             updatedAt: state.initiativeUpdatedAt || '',
             revision: normalizeRevision(state.initiativeRevision),
             authorRole: state.initiativeAuthorRole,
+            ...(state.initiativeClearedAt ? { clearedAt: state.initiativeClearedAt } : {}),
           };
 
-          const winner = pickNewerInitiativeState(localActive, backup.active, {
+          const isPlayerStartupBackup =
+            !options?.fromCrossFrame &&
+            state.obrState.isAvailable &&
+            state.obrState.role !== 'GM';
+          const normalizedIncomingActive: InitiativeSyncState = isPlayerStartupBackup
+            ? { ...backup.active, authorRole: 'PLAYER' }
+            : backup.active;
+
+          const winner = pickNewerInitiativeState(localActive, normalizedIncomingActive, {
             preferRemoteAuthoritative: true,
           });
           if (winner === 'remote') {
             changedActive = true;
-            const nextEntries = cloneEntries(backup.active.entries);
+            const nextEntries = cloneEntries(normalizedIncomingActive.entries);
             const reconciled = reconcileRemoteHpToLocalParty(
               state.initiativeList,
               nextEntries,
@@ -3085,15 +3137,20 @@ export const useCharacterStore = create<CharacterStoreState>()(
             }
             return {
               initiativeList: nextEntries,
-              initiativeTurnIndex: backup.active.turnIndex,
-              initiativeRound: Math.max(1, Math.floor(backup.active.round || 1)),
-              initiativeUpdatedAt: backup.active.updatedAt || state.initiativeUpdatedAt,
+              initiativeTurnIndex: normalizedIncomingActive.turnIndex,
+              initiativeRound: Math.max(1, Math.floor(normalizedIncomingActive.round || 1)),
+              initiativeUpdatedAt:
+                normalizedIncomingActive.updatedAt || state.initiativeUpdatedAt,
               initiativeRevision: Math.max(
                 normalizeRevision(state.initiativeRevision),
-                normalizeRevision(backup.active.revision)
+                normalizeRevision(normalizedIncomingActive.revision)
               ),
               initiativeAuthorRole:
-                backup.active.authorRole ?? state.initiativeAuthorRole,
+                normalizedIncomingActive.authorRole ?? state.initiativeAuthorRole,
+              initiativeClearedAt:
+                nextEntries.length === 0
+                  ? normalizedIncomingActive.clearedAt
+                  : undefined,
               savedEncounters: mergedEncounters,
               ...(reconciled.trainerChanged || reconciled.updatedPokemon.length > 0
                 ? {
@@ -3121,7 +3178,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
       republishInitiativeToRoomIfNeeded: (roomHasInitiative, role) => {
         const current = get();
-        if (current.initiativeList.length === 0) return;
+        if (current.initiativeList.length === 0 && !current.initiativeClearedAt) return;
 
         // Only GM republishes empty room metadata after a refresh; players should adopt GM/room state
         if (!roomHasInitiative && role === 'GM') {
@@ -3133,6 +3190,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
               updatedAt: current.initiativeUpdatedAt || new Date().toISOString(),
               revision: normalizeRevision(current.initiativeRevision),
               authorRole: 'GM',
+              ...(current.initiativeClearedAt
+                ? { clearedAt: current.initiativeClearedAt }
+                : {}),
             },
             {
               senderId: current.obrState.playerId,
@@ -3221,11 +3281,13 @@ export const useCharacterStore = create<CharacterStoreState>()(
               initiativeUpdatedAt: nextMonotonicTimestamp(state.initiativeUpdatedAt),
               initiativeRevision: nextRevision(state.initiativeRevision),
               initiativeAuthorRole: 'GM',
+              initiativeClearedAt: undefined,
             };
           }
 
           if (
             isRemoteInitiativeEquivalent(state, remote) &&
+            (remote.clearedAt || '') === (state.initiativeClearedAt || '') &&
             normalizeRevision(remote.revision) <= normalizeRevision(state.initiativeRevision)
           ) {
             return state;
@@ -3238,6 +3300,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
             updatedAt: state.initiativeUpdatedAt || '',
             revision: normalizeRevision(state.initiativeRevision),
             authorRole: state.initiativeAuthorRole,
+            ...(state.initiativeClearedAt ? { clearedAt: state.initiativeClearedAt } : {}),
           };
 
           // Authoritative GM / Room updates win by revision (and never get dropped by OS clock skew)
@@ -3251,7 +3314,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
           accepted = true;
           const isExplicitRemoteClear =
             remote.entries.length === 0 &&
-            (normalizeRevision(remote.revision) > 0 || parseTimestampMs(remote.updatedAt) > 0);
+            (Boolean(remote.clearedAt) ||
+              normalizeRevision(remote.revision) > 0 ||
+              parseTimestampMs(remote.updatedAt) > 0);
           const localHidden = isExplicitRemoteClear
             ? []
             : state.initiativeList.filter((e) => e.visibility === 'hidden');
@@ -3303,16 +3368,24 @@ export const useCharacterStore = create<CharacterStoreState>()(
             if (mon.linkedTokenId) tokensToSync.push(mon);
           }
 
+          const resolvedUpdatedAt =
+            remote.updatedAt || nextMonotonicTimestamp(state.initiativeUpdatedAt);
+
           return {
             initiativeList: merged,
             initiativeTurnIndex: nextTurnIndex,
             initiativeRound: Math.max(1, Math.floor(remote.round)),
-            initiativeUpdatedAt: remote.updatedAt || nextMonotonicTimestamp(state.initiativeUpdatedAt),
+            initiativeUpdatedAt: resolvedUpdatedAt,
             initiativeRevision: Math.max(
               normalizeRevision(state.initiativeRevision),
               normalizeRevision(remote.revision)
             ),
             initiativeAuthorRole: remote.authorRole ?? 'GM',
+            initiativeClearedAt:
+              merged.length === 0
+                ? remote.clearedAt ??
+                  (isExplicitRemoteClear ? resolvedUpdatedAt : state.initiativeClearedAt)
+                : undefined,
             ...(reconciled.trainerChanged || reconciled.updatedPokemon.length > 0
               ? {
                   party: {
@@ -3372,6 +3445,7 @@ export const useCharacterStore = create<CharacterStoreState>()(
         initiativeUpdatedAt: state.initiativeUpdatedAt,
         initiativeRevision: state.initiativeRevision,
         initiativeAuthorRole: state.initiativeAuthorRole,
+        initiativeClearedAt: state.initiativeClearedAt,
         savedEncounters: state.savedEncounters.slice(0, MAX_SAVED_ENCOUNTERS),
         importHistory: state.importHistory.slice(0, 12),
       }),

@@ -24,6 +24,7 @@ import {
   requestInitiativeSyncFromObr,
   subscribeInitiativeBroadcast,
   syncInitiativeToObr,
+  syncPlayerInitiativeBackupToObr,
 } from './utils/obrBridge';
 import { formatRollNotificationMessage } from './utils/pokemon5eRules';
 
@@ -49,10 +50,13 @@ function clearHudDismissedThisSession(): void {
 if (OBR.isAvailable) {
   let playerId = 'obr-player';
   let role: 'GM' | 'PLAYER' = 'PLAYER';
+  let isRoleReady = false;
   let isActionOpen = false;
   let lastSeenRound = 1;
   let lastSeenEntryCount = 0;
   let lastSeenState: InitiativeSyncState | null = null;
+  let lastNotifiedClearedAt = '';
+  let lastRoomInitSnapshot = '';
 
   const applyIncomingState = (
     incoming: InitiativeSyncState,
@@ -143,6 +147,7 @@ if (OBR.isAvailable) {
     if (
       lastSeenState &&
       areInitiativeStatesEquivalent(lastSeenState, incoming) &&
+      (incoming.clearedAt || '') === (lastSeenState.clearedAt || '') &&
       normalizeRevision(incoming.revision) <= normalizeRevision(lastSeenState.revision)
     ) {
       return;
@@ -166,7 +171,12 @@ if (OBR.isAvailable) {
 
     lastSeenState = resolvedState;
 
-    // Mirror remote changes into local backup and broadcast across local frames (HUD + Sheet)
+    const backupActiveState: InitiativeSyncState =
+      role === 'GM'
+        ? resolvedState
+        : { ...resolvedState, authorRole: 'PLAYER' };
+
+    // Mirror remote changes into local backup, player metadata, and broadcast across local frames
     void loadLocalInitiativeBackup().then((existing) => {
       const existingWinner = pickNewerInitiativeState(
         existing?.active || null,
@@ -177,10 +187,14 @@ if (OBR.isAvailable) {
         existingWinner === 'remote' ||
         !areInitiativeStatesEquivalent(existing?.active, resolvedState)
       ) {
-        void saveLocalInitiativeBackup({
-          active: resolvedState,
+        const backupPayload = {
+          active: backupActiveState,
           savedEncounters: existing?.savedEncounters || [],
-        });
+        };
+        void saveLocalInitiativeBackup(backupPayload);
+        if (role !== 'GM') {
+          void syncPlayerInitiativeBackupToObr(backupPayload);
+        }
       }
     });
 
@@ -191,9 +205,21 @@ if (OBR.isAvailable) {
     if (prevCount === 0 && nextCount > 0) {
       clearHudDismissedThisSession();
       void openInitiativeHudPopover('right-of-tabs', nextCount);
-    } else if (prevCount > 0 && nextCount === 0) {
+    } else if (nextCount === 0 && (prevCount > 0 || Boolean(resolvedState.clearedAt))) {
       clearHudDismissedThisSession();
       void closeInitiativeHudPopover();
+      const clearKey = resolvedState.clearedAt || resolvedState.updatedAt || `rev:${resolvedState.revision ?? 0}`;
+      if (
+        role !== 'GM' &&
+        (prevCount > 0 || source === 'broadcast') &&
+        clearKey !== lastNotifiedClearedAt
+      ) {
+        lastNotifiedClearedAt = clearKey;
+        void OBR.notification.show(
+          'Initiative selesai · Arena dibersihkan oleh DM.',
+          'INFO'
+        );
+      }
     }
 
     if (resolvedState.round > lastSeenRound && !isActionOpen) {
@@ -241,23 +267,39 @@ if (OBR.isAvailable) {
       .then(async ([id, r, open, roomMeta, playerMeta, localBackup]) => {
         playerId = id;
         role = r;
+        isRoleReady = true;
         isActionOpen = open;
         if (open) {
           void OBR.action.setBadgeText(undefined);
         }
 
         const roomInit = extractRoomInitiative(roomMeta);
-        const playerBackup = extractPlayerInitiativeBackup(playerMeta);
+        if (roomInit) {
+          lastRoomInitSnapshot = JSON.stringify(roomInit);
+        }
+        const rawPlayerBackup = extractPlayerInitiativeBackup(playerMeta);
+        const normalizedLocalActive =
+          localBackup?.active
+            ? r !== 'GM'
+              ? { ...localBackup.active, authorRole: 'PLAYER' as const }
+              : localBackup.active
+            : null;
+        const normalizedPlayerActive =
+          rawPlayerBackup?.active
+            ? r !== 'GM'
+              ? { ...rawPlayerBackup.active, authorRole: 'PLAYER' as const }
+              : rawPlayerBackup.active
+            : null;
 
         let bestState: InitiativeSyncState | null = roomInit;
         let bestSource: 'room' | 'backup' = 'room';
 
         const backupCandidate =
-          localBackup && playerBackup
-            ? pickNewerInitiativeState(localBackup.active, playerBackup.active) === 'remote'
-              ? playerBackup.active
-              : localBackup.active
-            : localBackup?.active || playerBackup?.active || null;
+          normalizedLocalActive && normalizedPlayerActive
+            ? pickNewerInitiativeState(normalizedLocalActive, normalizedPlayerActive) === 'remote'
+              ? normalizedPlayerActive
+              : normalizedLocalActive
+            : normalizedLocalActive || normalizedPlayerActive || null;
 
         if (backupCandidate) {
           const winner = pickNewerInitiativeState(backupCandidate, bestState, {
@@ -273,9 +315,16 @@ if (OBR.isAvailable) {
           lastSeenState = bestState;
           lastSeenRound = bestState.round;
           lastSeenEntryCount = bestState.entries.length;
+          if (bestState.entries.length === 0 && bestState.clearedAt) {
+            lastNotifiedClearedAt = bestState.clearedAt;
+          }
 
           // Only GM republishes missing/older room state after refresh
-          if (bestSource === 'backup' && bestState.entries.length > 0 && r === 'GM') {
+          if (
+            bestSource === 'backup' &&
+            r === 'GM' &&
+            (bestState.entries.length > 0 || Boolean(bestState.clearedAt))
+          ) {
             void syncInitiativeToObr(bestState, {
               senderId: id,
               senderRole: 'GM',
@@ -286,6 +335,11 @@ if (OBR.isAvailable) {
             const alreadyOpen = await isInitiativeHudOpen();
             if (!alreadyOpen) {
               void openInitiativeHudPopover('right-of-tabs', bestState.entries.length);
+            }
+          } else if (bestState.entries.length === 0) {
+            const alreadyOpen = await isInitiativeHudOpen();
+            if (alreadyOpen) {
+              void closeInitiativeHudPopover();
             }
           }
         } else if (r === 'PLAYER') {
@@ -299,7 +353,7 @@ if (OBR.isAvailable) {
       if (lastSeenEntryCount === 0 && nextCount > 0) {
         clearHudDismissedThisSession();
         void openInitiativeHudPopover('right-of-tabs', nextCount);
-      } else if (lastSeenEntryCount > 0 && nextCount === 0) {
+      } else if (nextCount === 0 && (lastSeenEntryCount > 0 || Boolean(payload.active.clearedAt))) {
         clearHudDismissedThisSession();
         void closeInitiativeHudPopover();
       }
@@ -311,6 +365,7 @@ if (OBR.isAvailable) {
     OBR.player.onChange((player) => {
       playerId = player.id;
       role = player.role;
+      isRoleReady = true;
     });
 
     OBR.action.onOpenChange((open) => {
@@ -325,6 +380,11 @@ if (OBR.isAvailable) {
       if (!initState) {
         return;
       }
+      const serialized = JSON.stringify(initState);
+      if (serialized === lastRoomInitSnapshot) {
+        return;
+      }
+      lastRoomInitSnapshot = serialized;
       applyIncomingState(initState, 'room');
     });
 
@@ -335,7 +395,13 @@ if (OBR.isAvailable) {
       },
       onRequestSync: () => {
         if (role !== 'GM') return;
-        if (lastSeenState && lastSeenState.entries.length > 0) {
+        if (
+          lastSeenState &&
+          (lastSeenState.entries.length > 0 ||
+            Boolean(lastSeenState.clearedAt) ||
+            normalizeRevision(lastSeenState.revision) > 0 ||
+            Boolean(lastSeenState.updatedAt))
+        ) {
           void broadcastInitiativeToObr(lastSeenState, {
             senderId: playerId,
             senderRole: 'GM',
@@ -350,13 +416,15 @@ if (OBR.isAvailable) {
         return;
       }
 
-      // Enforce hidden roll privacy: only GM or the roller sees hidden rolls
-      if (
-        roll.visibility === 'hidden' &&
-        role !== 'GM' &&
-        roll.ownerId !== playerId
-      ) {
-        return;
+      // Enforce strict hidden roll privacy:
+      // Only a verified GM receives remote hidden rolls from players; non-GMs and GM-authored hidden rolls are dropped.
+      if (roll.visibility === 'hidden') {
+        if (!isRoleReady || role !== 'GM') {
+          return;
+        }
+        if (roll.ownerRole === 'GM') {
+          return;
+        }
       }
 
       void OBR.notification.show(

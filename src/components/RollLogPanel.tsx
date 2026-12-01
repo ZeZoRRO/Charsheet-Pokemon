@@ -17,7 +17,11 @@ import { useMemo, useState } from 'react';
 import { selectActiveCharacter, useCharacterStore } from '../store/useCharacterStore';
 import { DieChip, RollCategory, RollEntry } from '../types/pokemon5e';
 import { parseDiceExpression } from '../utils/diceEngine';
-import { TYPE_STYLES, getRollCategoryLabel } from '../utils/pokemon5eRules';
+import {
+  TYPE_STYLES,
+  getRollCategoryLabel,
+  isRollVisibleToViewer,
+} from '../utils/pokemon5eRules';
 import { CustomModifierControl } from './CustomModifierControl';
 import { PokeballIcon } from './PokemonAccessories';
 import { RollModeToggle } from './RollModeToggle';
@@ -141,19 +145,24 @@ export function RollLogPanel({
   const [selectedCategory, setSelectedCategory] = useState<'all' | RollCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const visibleRollLog = useMemo(
+    () => rollLog.filter((roll) => isRollVisibleToViewer(roll, obrState)),
+    [rollLog, obrState]
+  );
+
   const playerFilters = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const entry of rollLog) {
+    for (const entry of visibleRollLog) {
       const name = entry.rollerName || 'Player';
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
-  }, [rollLog]);
+  }, [visibleRollLog]);
 
   const filteredRolls = useMemo(() => {
-    if (!isFullWidth) return rollLog;
+    if (!isFullWidth) return visibleRollLog;
     const q = searchQuery.trim().toLowerCase();
-    return rollLog.filter((roll) => {
+    return visibleRollLog.filter((roll) => {
       if (selectedPlayer !== 'all' && (roll.rollerName || 'Player') !== selectedPlayer) {
         return false;
       }
@@ -166,7 +175,7 @@ export function RollLogPanel({
       }
       return true;
     });
-  }, [isFullWidth, rollLog, selectedPlayer, selectedCategory, searchQuery]);
+  }, [isFullWidth, visibleRollLog, selectedPlayer, selectedCategory, searchQuery]);
 
   const handleCustomRoll = (e: React.FormEvent) => {
     e.preventDefault();
@@ -357,7 +366,7 @@ export function RollLogPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <h1 className="font-display text-base font-bold text-[#231B15] dark:text-[#F3ECE1]">
-                History ({rollLog.length})
+                History ({visibleRollLog.length})
               </h1>
               <span className="font-mono tabular-nums text-[11px] text-[#6D5848] dark:text-[#A89786]">
                 ·{' '}
@@ -382,7 +391,7 @@ export function RollLogPanel({
                 )}
               </button>
 
-              {rollLog.length > 0 && (
+              {visibleRollLog.length > 0 && (
                 <button
                   type="button"
                   onClick={clearRollLog}
@@ -533,7 +542,7 @@ export function RollLogPanel({
                     : 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1]'
                 }`}
               >
-                Semua ({rollLog.length})
+                Semua ({visibleRollLog.length})
               </button>
               {playerFilters.map((pf) => (
                 <button
@@ -595,12 +604,12 @@ export function RollLogPanel({
           <section className="gba-panel p-8 text-center space-y-2 flex flex-col items-center">
             <PokeballIcon variant="poke" className="w-9 h-9" />
             <p className="font-display text-xs font-bold text-[#231B15] dark:text-[#F3ECE1] uppercase">
-              {rollLog.length === 0
+              {visibleRollLog.length === 0
                 ? 'Belum ada History Roll'
                 : 'Tidak ada roll yang cocok dengan filter'}
             </p>
             <p className="text-xs text-[#6D5848] dark:text-[#A89786] max-w-md">
-              {rollLog.length === 0
+              {visibleRollLog.length === 0
                 ? 'Semua roll dari Anda, player lain, dan GM akan tampil lengkap di sini beserta dadu individual dan keterangan ceknya.'
                 : 'Coba ubah filter Player, Kategori, atau kata kunci pencarian.'}
             </p>
@@ -623,7 +632,7 @@ export function RollLogPanel({
       <div className="p-3 border-b border-[#D5C2AE] dark:border-[#3E342D] space-y-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-sm font-bold text-[#231B15] dark:text-[#F3ECE1] truncate">
-            Roll Log ({rollLog.length})
+            Roll Log ({visibleRollLog.length})
           </h2>
           <div className="flex items-center gap-1.5 shrink-0">
             {onExpandTab && (
@@ -637,7 +646,7 @@ export function RollLogPanel({
                 <span>Full Tab</span>
               </button>
             )}
-            {rollLog.length > 0 && (
+            {visibleRollLog.length > 0 && (
               <button
                 type="button"
                 onClick={clearRollLog}
@@ -748,7 +757,7 @@ export function RollLogPanel({
 
       {/* Roll Log List */}
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5 gba-canvas-bg">
-        {rollLog.length === 0 ? (
+        {visibleRollLog.length === 0 ? (
           <div className="gba-panel p-6 text-center space-y-2 flex flex-col items-center">
             <PokeballIcon variant="poke" className="w-8 h-8" />
             <p className="font-display text-xs font-bold text-[#231B15] dark:text-[#F3ECE1]">BELUM ADA HISTORY ROLL</p>
@@ -757,7 +766,7 @@ export function RollLogPanel({
             </p>
           </div>
         ) : (
-          rollLog.map((roll) => renderRollCard(roll))
+          visibleRollLog.map((roll) => renderRollCard(roll))
         )}
       </div>
 

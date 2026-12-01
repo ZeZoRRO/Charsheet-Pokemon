@@ -278,6 +278,8 @@ export interface RollEntry {
   statusNote?: string;
   profBonus?: number;
   deployedPokemon?: DeployedPokemonSummary[];
+  ownerRole?: 'GM' | 'PLAYER';
+  tabSessionId?: string;
   source: 'local' | 'obr-remote';
 }
 
@@ -310,6 +312,7 @@ export interface InitiativeSyncState {
   updatedAt: string;
   revision?: number;
   authorRole?: 'GM' | 'PLAYER';
+  clearedAt?: string;
 }
 
 export interface SavedEncounter {

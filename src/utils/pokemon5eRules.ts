@@ -6,6 +6,7 @@ import {
   InitiativeEntry,
   InitiativeSyncState,
   Move,
+  ObrState,
   PartyWorkspace,
   PokemonSheet,
   PokemonStatusCondition,
@@ -21,6 +22,36 @@ import {
   TrainerItemCategory,
   TrainerSheet,
 } from '../types/pokemon5e';
+
+export function getTabSessionId(): string {
+  if (typeof window === 'undefined') return 'ssr';
+  try {
+    const key = 'pokemon5e-tab-session-id';
+    let id = window.sessionStorage.getItem(key);
+    if (!id) {
+      id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      window.sessionStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return 'local-tab';
+  }
+}
+
+export function isRollVisibleToViewer(
+  roll: RollEntry,
+  obrState: Pick<ObrState, 'isAvailable' | 'isReady' | 'role' | 'playerId'>
+): boolean {
+  if (roll.visibility !== 'hidden') return true;
+  if (!obrState.isAvailable) return true;
+  if (!obrState.isReady) return false;
+  if (obrState.role === 'GM') return true;
+  if (roll.source === 'obr-remote') return false;
+  if (roll.ownerRole === 'GM') return false;
+  if (roll.ownerId !== obrState.playerId) return false;
+  if (!roll.tabSessionId || roll.tabSessionId !== getTabSessionId()) return false;
+  return true;
+}
 
 export function getRollCategoryLabel(category: RollCategory): string {
   switch (category) {

@@ -87,37 +87,51 @@ function FloatingHudApp() {
       candidate: InitiativeSyncState,
       options?: { mirrorToLocal?: boolean; skipCrossFrameBroadcast?: boolean }
     ) => {
-      let acceptedState: InitiativeSyncState | null = null;
-      setInitState((prev) => {
-        if (
-          areInitiativeStatesEquivalent(prev, candidate) &&
-          normalizeRevision(candidate.revision) <= normalizeRevision(prev.revision)
-        ) {
-          return prev;
-        }
-        const winner = pickNewerInitiativeState(prev, candidate, {
-          preferRemoteAuthoritative:
-            playerRoleRef.current !== 'GM' || candidate.authorRole !== 'PLAYER',
-        });
-        if (winner === 'local') {
-          return prev;
-        }
-        const resolved: InitiativeSyncState = {
-          ...candidate,
-          revision: Math.max(
-            normalizeRevision(prev.revision),
-            normalizeRevision(candidate.revision)
-          ),
-        };
-        acceptedState = resolved;
-        initStateRef.current = resolved;
-        return resolved;
+      const prev = initStateRef.current;
+      if (
+        areInitiativeStatesEquivalent(prev, candidate) &&
+        (candidate.clearedAt || '') === (prev.clearedAt || '') &&
+        normalizeRevision(candidate.revision) <= normalizeRevision(prev.revision)
+      ) {
+        return;
+      }
+      const winner = pickNewerInitiativeState(prev, candidate, {
+        preferRemoteAuthoritative:
+          playerRoleRef.current !== 'GM' || candidate.authorRole !== 'PLAYER',
       });
+      if (winner === 'local') {
+        return;
+      }
+      const resolved: InitiativeSyncState = {
+        ...candidate,
+        revision: Math.max(
+          normalizeRevision(prev.revision),
+          normalizeRevision(candidate.revision)
+        ),
+      };
+      initStateRef.current = resolved;
+      setInitState(resolved);
 
-      if (acceptedState && options?.mirrorToLocal) {
+      if (
+        resolved.entries.length === 0 &&
+        (prev.entries.length > 0 || Boolean(resolved.clearedAt))
+      ) {
+        try {
+          sessionStorage.removeItem(HUD_DISMISSED_SESSION_KEY);
+        } catch {
+          // Ignore storage error
+        }
+        void closeInitiativeHudPopover();
+      }
+
+      if (options?.mirrorToLocal) {
+        const persistedActive: InitiativeSyncState =
+          playerRoleRef.current === 'GM'
+            ? resolved
+            : { ...resolved, authorRole: 'PLAYER' };
         void saveLocalInitiativeBackup(
           {
-            active: acceptedState,
+            active: persistedActive,
             savedEncounters: savedEncountersRef.current,
           },
           { skipBroadcast: options.skipCrossFrameBroadcast }
@@ -151,6 +165,7 @@ function FloatingHudApp() {
     let unsubMeta: (() => void) | undefined;
     let unsubInitBroadcast: (() => void) | undefined;
     let unsubPlayer: (() => void) | undefined;
+    let lastRoomInitSnapshot = '';
 
     OBR.onReady(() => {
       void Promise.all([
@@ -172,11 +187,16 @@ function FloatingHudApp() {
             if (playerBackup.savedEncounters.length > 0) {
               savedEncountersRef.current = playerBackup.savedEncounters;
             }
-            acceptIfNewer(playerBackup.active);
+            const normalizedBackupActive: InitiativeSyncState =
+              role !== 'GM'
+                ? { ...playerBackup.active, authorRole: 'PLAYER' }
+                : playerBackup.active;
+            acceptIfNewer(normalizedBackupActive);
           }
 
           const roomInit = extractRoomInitiative(roomMeta);
           if (roomInit) {
+            lastRoomInitSnapshot = JSON.stringify(roomInit);
             acceptIfNewer(roomInit, {
               mirrorToLocal: true,
               skipCrossFrameBroadcast: true,
@@ -197,6 +217,9 @@ function FloatingHudApp() {
       unsubMeta = OBR.room.onMetadataChange((metadata) => {
         const extracted = extractRoomInitiative(metadata);
         if (extracted) {
+          const serialized = JSON.stringify(extracted);
+          if (serialized === lastRoomInitSnapshot) return;
+          lastRoomInitSnapshot = serialized;
           acceptIfNewer(extracted, { mirrorToLocal: true });
         }
       });
@@ -215,8 +238,14 @@ function FloatingHudApp() {
         },
         onRequestSync: () => {
           if (playerRoleRef.current !== 'GM') return;
-          if (initStateRef.current.entries.length > 0) {
-            void broadcastInitiativeToObr(initStateRef.current, {
+          const current = initStateRef.current;
+          if (
+            current.entries.length > 0 ||
+            Boolean(current.clearedAt) ||
+            normalizeRevision(current.revision) > 0 ||
+            Boolean(current.updatedAt)
+          ) {
+            void broadcastInitiativeToObr(current, {
               senderId: playerIdRef.current,
               senderRole: 'GM',
             });
