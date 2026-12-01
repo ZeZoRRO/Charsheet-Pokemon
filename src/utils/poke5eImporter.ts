@@ -37,6 +37,7 @@ const POKE5E_SUPABASE_URL = 'https://logncbjjfmnvbfrjdxmg.supabase.co';
 const POKE5E_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxvZ25jYmpqZm1udmJmcmpkeG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE2Njk1ODY2MzEsImV4cCI6MTk4NTE2MjYzMX0.RXw9pfN-4qOR2AbqPoM6GMzjDGRwYnClF9LEiI2VE5k';
 const POKE5E_TRAINER_AVATARS_BASE = `${POKE5E_SUPABASE_URL}/storage/v1/object/public/trainer_avatars`;
+const POKE5E_USER_ASSETS_BASE = 'https://poke5e.auroratide.cloud';
 
 function resolveTrainerAvatarUrl(filename?: string | null): string | undefined {
   const trimmed = typeof filename === 'string' ? filename.trim() : '';
@@ -48,6 +49,18 @@ function resolveTrainerAvatarUrl(filename?: string | null): string | undefined {
     .map((part) => encodeURIComponent(part))
     .join('/');
   return `${POKE5E_TRAINER_AVATARS_BASE}/${encodedPath}`;
+}
+
+function resolveUserAssetUrl(filename?: string | null): string | undefined {
+  const trimmed = typeof filename === 'string' ? filename.trim() : '';
+  if (!trimmed) return undefined;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const encodedPath = trimmed
+    .replace(/^\/+/, '')
+    .split('/')
+    .map((part) => encodeURIComponent(part))
+    .join('/');
+  return `${POKE5E_USER_ASSETS_BASE}/${encodedPath}`;
 }
 
 export interface Poke5eMoveRef {
@@ -425,7 +438,9 @@ function parsePokemon(raw: Record<string, unknown>): PokemonSheet {
         ? raw.avatarUrl.trim()
         : typeof (raw.avatar as { href?: unknown } | undefined)?.href === 'string'
           ? String((raw.avatar as { href: string }).href)
-          : undefined,
+          : resolveUserAssetUrl(
+              typeof raw.avatar_filename === 'string' ? raw.avatar_filename : undefined
+            ),
   };
 }
 
@@ -583,6 +598,18 @@ interface SupabasePokemonRow {
   save_wis?: boolean;
   save_cha?: boolean;
   [key: string]: unknown;
+}
+
+interface SupabaseFakemonRow {
+  id: string;
+  read_key: string;
+  species_name: string;
+  sr?: string | number | null;
+  type?: string[] | null;
+  normal_portrait_filename?: string | null;
+  normal_sprite_filename?: string | null;
+  shiny_portrait_filename?: string | null;
+  shiny_sprite_filename?: string | null;
 }
 
 interface SupabaseMoveRow {
@@ -1059,6 +1086,7 @@ export async function importFromPoke5eLink(
     }
 
     const allRows = pokemonRows ?? [];
+    const partyRows = allRows.slice(0, 6);
     const warnings: string[] = [];
     if (inventoryFetchFailed) {
       warnings.push(
@@ -1071,8 +1099,45 @@ export async function importFromPoke5eLink(
       );
     }
 
-    const pokemon: PokemonSheet[] = allRows.slice(0, 6).map((row) => {
-      const spRef = refData.speciesById.get(String(row.species).toLowerCase());
+    const fakemonReadKeys = Array.from(
+      new Set(
+        partyRows
+          .map((row) => (typeof row.species === 'string' ? row.species.trim() : ''))
+          .filter((sp) => /^f\./i.test(sp))
+          .map((sp) => sp.slice(2).trim())
+          .filter(Boolean)
+      )
+    );
+
+    const fakemonBySpeciesId = new Map<string, SupabaseFakemonRow>();
+    if (fakemonReadKeys.length > 0) {
+      const fakemonResults = await Promise.all(
+        fakemonReadKeys.map((readKey) =>
+          callPoke5eRpc<SupabaseFakemonRow | null>(
+            'get_fakemon',
+            { _read_key: readKey },
+            true
+          ).catch(() => null)
+        )
+      );
+      fakemonReadKeys.forEach((readKey, idx) => {
+        const fakemonRow = fakemonResults[idx];
+        if (fakemonRow) {
+          fakemonBySpeciesId.set(`f.${readKey.toLowerCase()}`, fakemonRow);
+        }
+      });
+    }
+
+    const pokemon: PokemonSheet[] = partyRows.map((row) => {
+      const rawSpecies = String(row.species || '').trim();
+      const isFakemon = /^f\./i.test(rawSpecies);
+      const spRef = !isFakemon
+        ? refData.speciesById.get(rawSpecies.toLowerCase())
+        : undefined;
+      const fakemonRef = isFakemon
+        ? fakemonBySpeciesId.get(rawSpecies.toLowerCase())
+        : undefined;
+
       const abilityEntry =
         row.abilities && row.abilities.length > 0 ? row.abilities[0] : undefined;
       const abilityName =
@@ -1099,20 +1164,49 @@ export async function importFromPoke5eLink(
           ? row.type.map(normalizePokemonType).slice(0, 2)
           : spRef?.type && spRef.type.length > 0
             ? spRef.type.map(normalizePokemonType).slice(0, 2)
-            : (['Normal'] as PokemonType[]);
+            : fakemonRef?.type && fakemonRef.type.length > 0
+              ? fakemonRef.type.map(normalizePokemonType).slice(0, 2)
+              : (['Normal'] as PokemonType[]);
+
+      const customAvatarUrl = resolveUserAssetUrl(row.avatar_filename);
+      const fakemonMediaFilename = row.is_shiny
+        ? fakemonRef?.shiny_portrait_filename ||
+          fakemonRef?.normal_portrait_filename ||
+          fakemonRef?.shiny_sprite_filename ||
+          fakemonRef?.normal_sprite_filename
+        : fakemonRef?.normal_portrait_filename ||
+          fakemonRef?.normal_sprite_filename ||
+          fakemonRef?.shiny_portrait_filename ||
+          fakemonRef?.shiny_sprite_filename;
+      const fakemonArtworkUrl = resolveUserAssetUrl(fakemonMediaFilename);
 
       const mediaPath = row.is_shiny
         ? spRef?.media?.mainShiny || spRef?.media?.main
         : spRef?.media?.main;
-      const speciesArtworkUrl = mediaPath
-        ? mediaPath.startsWith('http')
-          ? mediaPath
-          : `https://poke5e.app${mediaPath}`
-        : row.species
-          ? `https://poke5e.app/assets/pokemon/${encodeURIComponent(
-              row.species.trim().toLowerCase().replace(/\s+/g, '-')
-            )}/main.png`
-          : undefined;
+      const speciesArtworkUrl =
+        customAvatarUrl ||
+        fakemonArtworkUrl ||
+        (mediaPath
+          ? mediaPath.startsWith('http')
+            ? mediaPath
+            : `https://poke5e.app${mediaPath}`
+          : !isFakemon && rawSpecies
+            ? `https://poke5e.app/assets/pokemon/${encodeURIComponent(
+                rawSpecies.toLowerCase().replace(/\s+/g, '-')
+              )}/main.png`
+            : undefined);
+
+      const resolvedSpecies =
+        spRef?.name ||
+        fakemonRef?.species_name ||
+        (isFakemon ? 'Fakémon' : rawSpecies) ||
+        'Unknown';
+      const resolvedSr =
+        spRef?.sr !== undefined
+          ? String(spRef.sr)
+          : fakemonRef?.sr !== undefined && fakemonRef.sr !== null
+            ? String(fakemonRef.sr)
+            : '1';
 
       const stabBaseRaw = String(row.stab_base || '').trim().toLowerCase();
       const stabMode: StabMode =
@@ -1129,10 +1223,10 @@ export async function importFromPoke5eLink(
       return {
         id: `poke5e-${row.id}`,
         kind: 'pokemon',
-        name: row.nickname || spRef?.name || row.species || 'Pokémon',
-        species: spRef?.name || row.species || 'Unknown',
+        name: row.nickname || resolvedSpecies || 'Pokémon',
+        species: resolvedSpecies,
         level: Math.max(1, Math.min(20, Number(row.level ?? 1))),
-        sr: spRef?.sr !== undefined ? String(spRef.sr) : '1',
+        sr: resolvedSr,
         types,
         nature: row.nature
           ? row.nature.charAt(0).toUpperCase() + row.nature.slice(1)

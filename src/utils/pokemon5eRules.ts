@@ -527,13 +527,14 @@ export function createId(prefix = 'id'): string {
 }
 
 export function getPokemonArtworkUrl(species: string): string | undefined {
-  const cleaned = species
-    .trim()
+  const trimmed = species.trim();
+  if (!trimmed || /^f\./i.test(trimmed)) return undefined;
+  const cleaned = trimmed
     .toLowerCase()
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  if (!cleaned || cleaned === 'unknown') return undefined;
+  if (!cleaned || cleaned === 'unknown' || cleaned === 'fakemon') return undefined;
   return `https://poke5e.app/assets/pokemon/${cleaned}/main.png`;
 }
 
