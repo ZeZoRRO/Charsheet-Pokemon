@@ -1044,7 +1044,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                 <span className="leading-snug">
                   <strong className="font-bold">{currentStatusMeta.label}:</strong>{' '}
                   {endTurnDmg
-                    ? `Otomatis -${endTurnDmg.amount} ${endTurnDmg.damageType} HP saat End Turn · ${currentStatusMeta.ruleSummary}`
+                    ? `Otomatis -${endTurnDmg.amount} ${endTurnDmg.damageType} dmg (utamakan Temp HP) saat End Turn · ${currentStatusMeta.ruleSummary}`
                     : currentStatusMeta.ruleSummary}
                 </span>
 
@@ -1052,9 +1052,10 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                   <button
                     type="button"
                     onClick={() => adjustHp(activeChar.id, -endTurnDmg.amount)}
+                    title="Kurangi Temporary HP lebih dulu, lalu sisa damage mengurangi HP asli"
                     className="gba-btn px-2.5 py-1 text-[11px] font-semibold bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F7F1E4] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    Apply -{endTurnDmg.amount} HP
+                    Apply -{endTurnDmg.amount} Dmg
                   </button>
                 )}
               </div>
@@ -1220,7 +1221,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                     </span>
                     {currentTempHp > 0 && (
                       <span
-                        title="Temporary HP (terpisah dari HP asli)"
+                        title="Temporary HP (dikurangi lebih dulu saat menerima damage)"
                         className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-700/70 font-mono tabular-nums text-xs font-bold text-sky-700 dark:text-sky-300 leading-none"
                       >
                         <Shield className="w-3 h-3 shrink-0" />
@@ -1263,6 +1264,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
                 <button
                   type="button"
                   onClick={() => applyCustomHpDelta(-1)}
+                  title="Kurangi Temporary HP lebih dulu, lalu sisa damage mengurangi HP asli"
                   className="gba-btn min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#B91C1C] dark:text-red-400 bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-rose-50 dark:hover:bg-rose-950/50 border-[#C62828]/60 dark:border-red-500/60 cursor-pointer"
                 >
                   Damage

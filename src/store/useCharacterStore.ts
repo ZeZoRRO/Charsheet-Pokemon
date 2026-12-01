@@ -57,12 +57,14 @@ import {
 } from '../utils/poke5eImporter';
 import {
   advanceInitiativeTurnWithStatusEffects,
+  applyDamageWithTempHp,
   buildDeployedPokemonSummaries,
   createEmptySaves,
   createEmptySkills,
   createId,
   createStarterParty,
   evaluateStatusRollEffect,
+  formatEndTurnDamageSummary,
   getPokemonArtworkUrl,
   getProficiencyBonus,
   isStatusConditionActive,
@@ -338,9 +340,27 @@ function reconcileRemoteHpToLocalParty(
   nextEntries: InitiativeEntry[],
   party: PartyWorkspace,
   ownerId: string
-): { nextPokemon: PokemonSheet[]; updatedPokemon: PokemonSheet[] } {
+): {
+  nextTrainer: TrainerSheet;
+  trainerChanged: boolean;
+  nextPokemon: PokemonSheet[];
+  updatedPokemon: PokemonSheet[];
+} {
   const prevById = new Map(prevEntries.map((e) => [e.id, e]));
-  const hpPatchByMonId = new Map<string, number>();
+  const vitalsPatchByMonId = new Map<
+    string,
+    { hpCurrent?: number; tempHp?: number }
+  >();
+  let trainerHpPatch: number | undefined;
+  let trainerTempPatch: number | undefined;
+
+  const setMonPatch = (
+    monId: string,
+    patch: { hpCurrent?: number; tempHp?: number }
+  ) => {
+    const existing = vitalsPatchByMonId.get(monId) ?? {};
+    vitalsPatchByMonId.set(monId, { ...existing, ...patch });
+  };
 
   for (const incoming of nextEntries) {
     const isLocalOwner =
@@ -350,14 +370,38 @@ function reconcileRemoteHpToLocalParty(
 
     const prev = prevById.get(incoming.id);
     if (incoming.characterId === 'trainer') {
+      const prevTrainerHp = parseHpCurrentFromText(prev?.hpText);
+      const nextTrainerHp = parseHpCurrentFromText(incoming.hpText);
+      if (
+        prevTrainerHp !== null &&
+        nextTrainerHp !== null &&
+        prevTrainerHp !== nextTrainerHp
+      ) {
+        trainerHpPatch = nextTrainerHp;
+      }
+
+      if (prev) {
+        const prevTrainerTemp = Math.max(0, Math.floor(prev.tempHp || 0));
+        const nextTrainerTemp = Math.max(0, Math.floor(incoming.tempHp || 0));
+        if (prevTrainerTemp !== nextTrainerTemp) {
+          trainerTempPatch = nextTrainerTemp;
+        }
+      }
+
       if (Array.isArray(incoming.deployedPokemon)) {
         const prevDeployedMap = new Map(
-          (prev?.deployedPokemon ?? []).map((m) => [m.id, m.hpCurrent])
+          (prev?.deployedPokemon ?? []).map((m) => [m.id, m])
         );
         for (const mon of incoming.deployedPokemon) {
-          const prevHp = prevDeployedMap.get(mon.id);
-          if (prevHp !== undefined && prevHp !== mon.hpCurrent) {
-            hpPatchByMonId.set(mon.id, mon.hpCurrent);
+          const prevMon = prevDeployedMap.get(mon.id);
+          if (!prevMon) continue;
+          if (prevMon.hpCurrent !== mon.hpCurrent) {
+            setMonPatch(mon.id, { hpCurrent: mon.hpCurrent });
+          }
+          const prevMonTemp = Math.max(0, Math.floor(prevMon.tempHp || 0));
+          const nextMonTemp = Math.max(0, Math.floor(mon.tempHp || 0));
+          if (prevMonTemp !== nextMonTemp) {
+            setMonPatch(mon.id, { tempHp: nextMonTemp });
           }
         }
       }
@@ -365,27 +409,74 @@ function reconcileRemoteHpToLocalParty(
       const prevHp = parseHpCurrentFromText(prev?.hpText);
       const nextHp = parseHpCurrentFromText(incoming.hpText);
       if (prevHp !== null && nextHp !== null && prevHp !== nextHp) {
-        hpPatchByMonId.set(incoming.characterId, nextHp);
+        setMonPatch(incoming.characterId, { hpCurrent: nextHp });
+      }
+      if (prev) {
+        const prevTemp = Math.max(0, Math.floor(prev.tempHp || 0));
+        const nextTemp = Math.max(0, Math.floor(incoming.tempHp || 0));
+        if (prevTemp !== nextTemp) {
+          setMonPatch(incoming.characterId, { tempHp: nextTemp });
+        }
       }
     }
   }
 
-  if (hpPatchByMonId.size === 0) {
-    return { nextPokemon: party.pokemon, updatedPokemon: [] };
+  let nextTrainer = party.trainer;
+  let trainerChanged = false;
+  const resolvedTrainerHp =
+    typeof trainerHpPatch === 'number'
+      ? Math.max(0, Math.min(party.trainer.hpMax, trainerHpPatch))
+      : party.trainer.hpCurrent;
+  const resolvedTrainerTemp =
+    typeof trainerTempPatch === 'number'
+      ? Math.max(0, trainerTempPatch)
+      : Math.max(0, Math.floor(party.trainer.tempHp || 0));
+
+  if (
+    resolvedTrainerHp !== party.trainer.hpCurrent ||
+    resolvedTrainerTemp !== Math.max(0, Math.floor(party.trainer.tempHp || 0))
+  ) {
+    nextTrainer = {
+      ...party.trainer,
+      hpCurrent: resolvedTrainerHp,
+      tempHp: resolvedTrainerTemp,
+    };
+    trainerChanged = true;
+  }
+
+  if (vitalsPatchByMonId.size === 0) {
+    return {
+      nextTrainer,
+      trainerChanged,
+      nextPokemon: party.pokemon,
+      updatedPokemon: [],
+    };
   }
 
   const updatedPokemon: PokemonSheet[] = [];
   const nextPokemon = party.pokemon.map((p) => {
-    const incomingHp = hpPatchByMonId.get(p.id);
-    if (typeof incomingHp !== 'number') return p;
-    const clamped = Math.max(0, Math.min(p.hpMax, incomingHp));
-    if (clamped === p.hpCurrent) return p;
-    const updated = { ...p, hpCurrent: clamped };
+    const patch = vitalsPatchByMonId.get(p.id);
+    if (!patch) return p;
+    const nextHp =
+      typeof patch.hpCurrent === 'number'
+        ? Math.max(0, Math.min(p.hpMax, patch.hpCurrent))
+        : p.hpCurrent;
+    const nextTemp =
+      typeof patch.tempHp === 'number'
+        ? Math.max(0, patch.tempHp)
+        : Math.max(0, Math.floor(p.tempHp || 0));
+    if (
+      nextHp === p.hpCurrent &&
+      nextTemp === Math.max(0, Math.floor(p.tempHp || 0))
+    ) {
+      return p;
+    }
+    const updated = { ...p, hpCurrent: nextHp, tempHp: nextTemp };
     updatedPokemon.push(updated);
     return updated;
   });
 
-  return { nextPokemon, updatedPokemon };
+  return { nextTrainer, trainerChanged, nextPokemon, updatedPokemon };
 }
 
 function resolveAuthorRole(obrState?: ObrState): 'GM' | 'PLAYER' {
@@ -1396,6 +1487,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
       },
 
       adjustHp: (characterId, delta) => {
+        const cleanDelta = Number.isFinite(delta) ? Math.trunc(delta) : 0;
+        if (cleanDelta === 0) return;
         let syncedInitiative = false;
         set((state) => {
           const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
@@ -1404,12 +1497,39 @@ export const useCharacterStore = create<CharacterStoreState>()(
 
           if (characterId === 'trainer') {
             const t = state.party.trainer;
-            const nextHp = Math.max(0, Math.min(t.hpMax, t.hpCurrent + delta));
-            nextTrainer = { ...t, hpCurrent: nextHp };
+            if (cleanDelta < 0) {
+              const dmgRes = applyDamageWithTempHp(
+                t.hpCurrent,
+                t.hpMax,
+                t.tempHp,
+                Math.abs(cleanDelta)
+              );
+              nextTrainer = {
+                ...t,
+                hpCurrent: dmgRes.hpAfter,
+                tempHp: dmgRes.tempHpAfter,
+              };
+            } else {
+              const nextHp = Math.max(0, Math.min(t.hpMax, t.hpCurrent + cleanDelta));
+              nextTrainer = { ...t, hpCurrent: nextHp };
+            }
           } else {
             nextPokemon = state.party.pokemon.map((p) => {
               if (p.id !== characterId) return p;
-              const nextHp = Math.max(0, Math.min(p.hpMax, p.hpCurrent + delta));
+              if (cleanDelta < 0) {
+                const dmgRes = applyDamageWithTempHp(
+                  p.hpCurrent,
+                  p.hpMax,
+                  p.tempHp,
+                  Math.abs(cleanDelta)
+                );
+                return {
+                  ...p,
+                  hpCurrent: dmgRes.hpAfter,
+                  tempHp: dmgRes.tempHpAfter,
+                };
+              }
+              const nextHp = Math.max(0, Math.min(p.hpMax, p.hpCurrent + cleanDelta));
               return { ...p, hpCurrent: nextHp };
             });
           }
@@ -2564,16 +2684,30 @@ export const useCharacterStore = create<CharacterStoreState>()(
           );
 
           const myOwnerId = state.obrState.playerId || 'local-player';
+          let nextTrainer = state.party.trainer;
           let nextPokemon = state.party.pokemon;
 
           if (damageEvents.length > 0) {
-            const localDamageById = new Map<string, number>();
+            const localDamageById = new Map<
+              string,
+              { hpAfter: number; tempHpAfter: number }
+            >();
             for (const ev of damageEvents) {
               if (ev.ownerId === myOwnerId || ev.ownerId === 'local-player') {
-                localDamageById.set(ev.characterId, ev.hpAfter);
+                localDamageById.set(ev.characterId, {
+                  hpAfter: ev.hpAfter,
+                  tempHpAfter: ev.tempHpAfter,
+                });
               }
 
               const nowTs = new Date().toISOString();
+              const breakdownDetail =
+                ev.absorbedTempHp > 0 && ev.hpAfter === ev.hpBefore
+                  ? `${ev.statusShortCode}: -${ev.amount} ${ev.damageType} (Temp HP ${ev.tempHpBefore} → ${ev.tempHpAfter}, HP ${ev.hpAfter}/${ev.hpMax})`
+                  : ev.absorbedTempHp > 0
+                    ? `${ev.statusShortCode}: -${ev.amount} ${ev.damageType} (Temp HP ${ev.tempHpBefore} → 0, HP ${ev.hpBefore} → ${ev.hpAfter}/${ev.hpMax})`
+                    : `${ev.statusShortCode}: -${ev.amount} ${ev.damageType} HP (${ev.hpBefore} → ${ev.hpAfter}/${ev.hpMax})`;
+
               emittedLogs.push({
                 id: createId('status'),
                 timestamp: nowTs,
@@ -2588,26 +2722,47 @@ export const useCharacterStore = create<CharacterStoreState>()(
                 formula: `${ev.amount} ${ev.damageType}`,
                 diceRolls: [],
                 total: ev.amount,
-                breakdown: `${ev.statusShortCode}: -${ev.amount} ${ev.damageType} HP (${ev.hpBefore} → ${ev.hpAfter}/${ev.hpMax})`,
+                breakdown: breakdownDetail,
                 isCrit: false,
                 isFumble: ev.hpAfter <= 0,
                 statusCondition: ev.statusLabel,
-                statusNote: `End Turn · ${ev.statusShortCode} -${ev.amount} HP`,
+                statusNote: `End Turn · ${ev.statusShortCode} -${ev.amount} Dmg`,
                 source: 'local',
               });
 
-              notificationMessages.push(
-                `${ev.characterName} terkena ${ev.amount} ${ev.damageType} dmg (${ev.statusShortCode}) → HP ${ev.hpAfter}/${ev.hpMax}`
-              );
+              notificationMessages.push(formatEndTurnDamageSummary(ev));
+            }
+
+            const trainerVitals = localDamageById.get('trainer');
+            if (
+              trainerVitals &&
+              (trainerVitals.hpAfter !== state.party.trainer.hpCurrent ||
+                trainerVitals.tempHpAfter !==
+                  Math.max(0, Math.floor(state.party.trainer.tempHp || 0)))
+            ) {
+              nextTrainer = {
+                ...state.party.trainer,
+                hpCurrent: trainerVitals.hpAfter,
+                tempHp: trainerVitals.tempHpAfter,
+              };
             }
 
             if (localDamageById.size > 0) {
               nextPokemon = state.party.pokemon.map((p) => {
-                const updatedHp = localDamageById.get(p.id);
-                if (typeof updatedHp !== 'number' || updatedHp === p.hpCurrent) {
+                const updatedVitals = localDamageById.get(p.id);
+                if (!updatedVitals) return p;
+                const currentTemp = Math.max(0, Math.floor(p.tempHp || 0));
+                if (
+                  updatedVitals.hpAfter === p.hpCurrent &&
+                  updatedVitals.tempHpAfter === currentTemp
+                ) {
                   return p;
                 }
-                const updated = { ...p, hpCurrent: updatedHp };
+                const updated = {
+                  ...p,
+                  hpCurrent: updatedVitals.hpAfter,
+                  tempHp: updatedVitals.tempHpAfter,
+                };
                 if (updated.linkedTokenId) {
                   tokensToSync.push(updated);
                 }
@@ -2616,6 +2771,9 @@ export const useCharacterStore = create<CharacterStoreState>()(
             }
           }
 
+          const partyChanged =
+            nextTrainer !== state.party.trainer || nextPokemon !== state.party.pokemon;
+
           return {
             initiativeList: nextState.entries,
             initiativeTurnIndex: nextState.turnIndex,
@@ -2623,8 +2781,8 @@ export const useCharacterStore = create<CharacterStoreState>()(
             initiativeUpdatedAt: nextState.updatedAt,
             initiativeRevision: normalizeRevision(nextState.revision),
             initiativeAuthorRole: nextState.authorRole ?? authorRole,
-            ...(nextPokemon !== state.party.pokemon
-              ? { party: { ...state.party, pokemon: nextPokemon } }
+            ...(partyChanged
+              ? { party: { trainer: nextTrainer, pokemon: nextPokemon } }
               : {}),
             ...(emittedLogs.length > 0
               ? { rollLog: [...emittedLogs, ...state.rollLog].slice(0, 120) }
@@ -2937,8 +3095,13 @@ export const useCharacterStore = create<CharacterStoreState>()(
               initiativeAuthorRole:
                 backup.active.authorRole ?? state.initiativeAuthorRole,
               savedEncounters: mergedEncounters,
-              ...(reconciled.updatedPokemon.length > 0
-                ? { party: { ...state.party, pokemon: reconciled.nextPokemon } }
+              ...(reconciled.trainerChanged || reconciled.updatedPokemon.length > 0
+                ? {
+                    party: {
+                      trainer: reconciled.nextTrainer,
+                      pokemon: reconciled.nextPokemon,
+                    },
+                  }
                 : {}),
             };
           }
@@ -3150,8 +3313,13 @@ export const useCharacterStore = create<CharacterStoreState>()(
               normalizeRevision(remote.revision)
             ),
             initiativeAuthorRole: remote.authorRole ?? 'GM',
-            ...(reconciled.updatedPokemon.length > 0
-              ? { party: { ...state.party, pokemon: reconciled.nextPokemon } }
+            ...(reconciled.trainerChanged || reconciled.updatedPokemon.length > 0
+              ? {
+                  party: {
+                    trainer: reconciled.nextTrainer,
+                    pokemon: reconciled.nextPokemon,
+                  },
+                }
               : {}),
           };
         });

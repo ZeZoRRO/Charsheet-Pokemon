@@ -32,7 +32,10 @@ import {
   syncInitiativeToObr,
   syncPlayerInitiativeBackupToObr,
 } from './utils/obrBridge';
-import { advanceInitiativeTurnWithStatusEffects } from './utils/pokemon5eRules';
+import {
+  advanceInitiativeTurnWithStatusEffects,
+  formatEndTurnDamageSummary,
+} from './utils/pokemon5eRules';
 import { useTheme } from './utils/theme';
 
 const HUD_DISMISSED_SESSION_KEY = 'pokemon5e-hud-dismissed-session';
@@ -282,12 +285,7 @@ function FloatingHudApp() {
     );
     void publishState(nextState);
     if (damageEvents.length > 0 && OBR.isAvailable && OBR.isReady) {
-      const summary = damageEvents
-        .map(
-          (ev) =>
-            `${ev.characterName} -${ev.amount} HP (${ev.statusShortCode} ${ev.damageType}: ${ev.hpBefore}→${ev.hpAfter})`
-        )
-        .join(' · ');
+      const summary = damageEvents.map(formatEndTurnDamageSummary).join(' · ');
       void OBR.notification.show(`Status End Turn: ${summary}`, 'INFO');
     }
   };

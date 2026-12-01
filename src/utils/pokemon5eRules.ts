@@ -1461,6 +1461,58 @@ export function buildDeployedPokemonSummaries(
     });
 }
 
+export interface DamageAbsorptionResult {
+  damageAmount: number;
+  tempHpBefore: number;
+  tempHpAfter: number;
+  absorbedTempHp: number;
+  hpBefore: number;
+  hpAfter: number;
+  overflowHpDamage: number;
+}
+
+export function applyDamageWithTempHp(
+  hpCurrent: number,
+  hpMax: number,
+  tempHp: number | undefined,
+  damageAmount: number
+): DamageAbsorptionResult {
+  const safeMax = Math.max(
+    1,
+    Math.floor(Number.isFinite(hpMax) ? hpMax : 1)
+  );
+  const safeHpBefore = Math.max(
+    0,
+    Math.min(
+      safeMax,
+      Math.floor(Number.isFinite(hpCurrent) ? hpCurrent : 0)
+    )
+  );
+  const safeTempBefore = Math.max(
+    0,
+    Math.floor(Number.isFinite(Number(tempHp)) ? Number(tempHp) : 0)
+  );
+  const safeDamage = Math.max(
+    0,
+    Math.floor(Number.isFinite(damageAmount) ? damageAmount : 0)
+  );
+
+  const absorbedTempHp = Math.min(safeTempBefore, safeDamage);
+  const tempHpAfter = safeTempBefore - absorbedTempHp;
+  const overflowHpDamage = safeDamage - absorbedTempHp;
+  const hpAfter = Math.max(0, safeHpBefore - overflowHpDamage);
+
+  return {
+    damageAmount: safeDamage,
+    tempHpBefore: safeTempBefore,
+    tempHpAfter,
+    absorbedTempHp,
+    hpBefore: safeHpBefore,
+    hpAfter,
+    overflowHpDamage,
+  };
+}
+
 export interface EndTurnDamageEvent {
   ownerId: string;
   characterId: string;
@@ -1469,9 +1521,22 @@ export interface EndTurnDamageEvent {
   statusShortCode: string;
   damageType: 'Fire' | 'Poison';
   amount: number;
+  tempHpBefore: number;
+  tempHpAfter: number;
+  absorbedTempHp: number;
   hpBefore: number;
   hpAfter: number;
   hpMax: number;
+}
+
+export function formatEndTurnDamageSummary(ev: EndTurnDamageEvent): string {
+  if (ev.absorbedTempHp > 0 && ev.hpAfter === ev.hpBefore) {
+    return `${ev.characterName} -${ev.amount} ${ev.damageType} dmg (${ev.statusShortCode}) → Temp HP ${ev.tempHpBefore}→${ev.tempHpAfter} (HP ${ev.hpAfter}/${ev.hpMax})`;
+  }
+  if (ev.absorbedTempHp > 0) {
+    return `${ev.characterName} -${ev.amount} ${ev.damageType} dmg (${ev.statusShortCode}) → Temp HP ${ev.tempHpBefore}→0, HP ${ev.hpBefore}→${ev.hpAfter}/${ev.hpMax}`;
+  }
+  return `${ev.characterName} -${ev.amount} ${ev.damageType} dmg (${ev.statusShortCode}) → HP ${ev.hpBefore}→${ev.hpAfter}/${ev.hpMax}`;
 }
 
 function parseEntryHpPair(hpText?: string): { current: number; max: number } | null {
@@ -1502,21 +1567,31 @@ export function advanceInitiativeTurnWithStatusEffects(
   const safeTurnIdx = Math.max(0, Math.min(current.turnIndex, count - 1));
   const endingEntry = current.entries[safeTurnIdx];
   const damageEvents: EndTurnDamageEvent[] = [];
-  const hpChangesByCharKey = new Map<string, number>();
+  const vitalChangesByCharKey = new Map<
+    string,
+    { hpAfter: number; tempHpAfter: number }
+  >();
 
   // 1. Direct end-of-turn damage on the ending combatant (e.g. standalone Pokémon/NPC in Initiative)
   let updatedEntries: InitiativeEntry[] = current.entries.map((entry, idx) => {
     if (idx !== safeTurnIdx) return entry;
 
     let nextHpText = entry.hpText;
+    let nextTempHp = entry.tempHp;
     const directDmg = getEndOfTurnStatusDamage(
       entry.statusCondition,
       entry.profBonus ?? 2
     );
     const parsedHp = parseEntryHpPair(entry.hpText);
     if (directDmg && parsedHp && parsedHp.current > 0) {
-      const hpAfter = Math.max(0, parsedHp.current - directDmg.amount);
-      nextHpText = `${hpAfter}/${parsedHp.max}`;
+      const dmgRes = applyDamageWithTempHp(
+        parsedHp.current,
+        parsedHp.max,
+        entry.tempHp,
+        directDmg.amount
+      );
+      nextHpText = `${dmgRes.hpAfter}/${parsedHp.max}`;
+      nextTempHp = dmgRes.tempHpAfter > 0 ? dmgRes.tempHpAfter : undefined;
       damageEvents.push({
         ownerId: entry.ownerId,
         characterId: entry.characterId,
@@ -1525,12 +1600,18 @@ export function advanceInitiativeTurnWithStatusEffects(
         statusShortCode: directDmg.statusMeta.shortCode,
         damageType: directDmg.damageType,
         amount: directDmg.amount,
-        hpBefore: parsedHp.current,
-        hpAfter,
+        tempHpBefore: dmgRes.tempHpBefore,
+        tempHpAfter: dmgRes.tempHpAfter,
+        absorbedTempHp: dmgRes.absorbedTempHp,
+        hpBefore: dmgRes.hpBefore,
+        hpAfter: dmgRes.hpAfter,
         hpMax: parsedHp.max,
       });
       if (!entry.isNpc) {
-        hpChangesByCharKey.set(`${entry.ownerId}::${entry.characterId}`, hpAfter);
+        vitalChangesByCharKey.set(`${entry.ownerId}::${entry.characterId}`, {
+          hpAfter: dmgRes.hpAfter,
+          tempHpAfter: dmgRes.tempHpAfter,
+        });
       }
     }
 
@@ -1563,9 +1644,13 @@ export function advanceInitiativeTurnWithStatusEffects(
         );
         if (!monDmg) return mon;
 
-        const hpBefore = Math.max(0, Math.floor(mon.hpCurrent));
         const hpMax = Math.max(1, Math.floor(mon.hpMax));
-        const hpAfter = Math.max(0, hpBefore - monDmg.amount);
+        const dmgRes = applyDamageWithTempHp(
+          mon.hpCurrent,
+          hpMax,
+          mon.tempHp,
+          monDmg.amount
+        );
         damageEvents.push({
           ownerId: entry.ownerId,
           characterId: mon.id,
@@ -1574,33 +1659,41 @@ export function advanceInitiativeTurnWithStatusEffects(
           statusShortCode: monDmg.statusMeta.shortCode,
           damageType: monDmg.damageType,
           amount: monDmg.amount,
-          hpBefore,
-          hpAfter,
+          tempHpBefore: dmgRes.tempHpBefore,
+          tempHpAfter: dmgRes.tempHpAfter,
+          absorbedTempHp: dmgRes.absorbedTempHp,
+          hpBefore: dmgRes.hpBefore,
+          hpAfter: dmgRes.hpAfter,
           hpMax,
         });
-        hpChangesByCharKey.set(`${entry.ownerId}::${mon.id}`, hpAfter);
-        return {
-          ...mon,
-          hpCurrent: hpAfter,
-        };
+        vitalChangesByCharKey.set(`${entry.ownerId}::${mon.id}`, {
+          hpAfter: dmgRes.hpAfter,
+          tempHpAfter: dmgRes.tempHpAfter,
+        });
+        const { tempHp: _prevTemp, ...monWithoutTemp } = mon;
+        return dmgRes.tempHpAfter > 0
+          ? { ...monWithoutTemp, hpCurrent: dmgRes.hpAfter, tempHp: dmgRes.tempHpAfter }
+          : { ...monWithoutTemp, hpCurrent: dmgRes.hpAfter };
       });
     }
 
+    const { tempHp: _prevEntryTemp, ...entryWithoutTemp } = entry;
     return {
-      ...entry,
+      ...entryWithoutTemp,
       hpText: nextHpText,
+      ...(nextTempHp && nextTempHp > 0 ? { tempHp: nextTempHp } : {}),
       deployedPokemon: nextDeployed,
       hasActed: true,
       updatedAt: now,
     };
   });
 
-  // 3. Mirror any direct Pokémon HP change back into the same owner's Trainer deployedPokemon snapshot
+  // 3. Mirror any direct Pokémon HP/Temp HP change back into the same owner's Trainer deployedPokemon snapshot
   if (endingEntry && !endingEntry.isNpc && endingEntry.characterId !== 'trainer') {
-    const newHp = hpChangesByCharKey.get(
+    const vitals = vitalChangesByCharKey.get(
       `${endingEntry.ownerId}::${endingEntry.characterId}`
     );
-    if (typeof newHp === 'number') {
+    if (vitals) {
       updatedEntries = updatedEntries.map((entry) => {
         if (
           entry.characterId === 'trainer' &&
@@ -1609,9 +1702,13 @@ export function advanceInitiativeTurnWithStatusEffects(
         ) {
           return {
             ...entry,
-            deployedPokemon: entry.deployedPokemon.map((mon) =>
-              mon.id === endingEntry.characterId ? { ...mon, hpCurrent: newHp } : mon
-            ),
+            deployedPokemon: entry.deployedPokemon.map((mon) => {
+              if (mon.id !== endingEntry.characterId) return mon;
+              const { tempHp: _prevTemp, ...monWithoutTemp } = mon;
+              return vitals.tempHpAfter > 0
+                ? { ...monWithoutTemp, hpCurrent: vitals.hpAfter, tempHp: vitals.tempHpAfter }
+                : { ...monWithoutTemp, hpCurrent: vitals.hpAfter };
+            }),
             updatedAt: now,
           };
         }
