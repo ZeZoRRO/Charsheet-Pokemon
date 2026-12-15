@@ -62,6 +62,8 @@ export type DamageLevelTier = 1 | 5 | 10 | 17;
 
 export type DamageByLevel = Partial<Record<DamageLevelTier, string>>;
 
+export type MoveSpecialMechanic = 'rollout' | 'magnitude';
+
 export interface Move {
   id: string;
   name: string;
@@ -78,6 +80,10 @@ export interface Move {
   damageByLevel?: DamageByLevel;
   /** How bonus damage is calculated per poke5e.app/rules */
   damageModifierRule?: DamageModifierRule;
+  /** Special move rolling mechanic (e.g. Rollout/Ice Ball consecutive doubling or Magnitude d100 table) */
+  specialMechanic?: MoveSpecialMechanic;
+  /** Current consecutive hit step (1..5) for Rollout / Ice Ball doubling */
+  comboStep?: number;
   /** Whether the move makes an attack roll (d20 + Move Power mod + Proficiency) */
   isAttack: boolean;
   /** Whether the move automatically hits without attack roll or save (e.g. Swift, Aerial Ace) */
@@ -121,6 +127,20 @@ export interface DeployedPokemonSummary {
   linkedTokenName?: string;
 }
 
+export interface PokemonExtraAbility {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface PokemonFeat {
+  id: string;
+  name: string;
+  description: string;
+  notes?: string;
+  isCustom?: boolean;
+}
+
 export interface PokemonSheet {
   id: string;
   kind: 'pokemon';
@@ -132,6 +152,8 @@ export interface PokemonSheet {
   nature: string;
   ability: string;
   abilityDescription: string;
+  extraAbilities?: PokemonExtraAbility[];
+  feats?: PokemonFeat[];
   hpCurrent: number;
   hpMax: number;
   tempHp: number;
@@ -203,6 +225,7 @@ export interface TrainerSheet {
     other: string;
   };
   items?: TrainerItem[];
+  feats?: PokemonFeat[];
   money: number;
   badges: number;
   trainerPaths: string;

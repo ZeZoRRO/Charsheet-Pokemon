@@ -11,6 +11,8 @@ import {
   Move,
   ObrState,
   PartyWorkspace,
+  PokemonExtraAbility,
+  PokemonFeat,
   PokemonSheet,
   RollEntry,
   RollMode,
@@ -48,6 +50,7 @@ import {
 } from '../utils/obrTokenSync';
 import {
   addInventoryItemToPoke5e,
+  fetchPoke5eTraitsByReadKey,
   findPoke5eCatalogItem,
   parsePoke5eAccessKey,
   pullTrainerBagFromPoke5e,
@@ -70,6 +73,7 @@ import {
   getTabSessionId,
   isRollVisibleToViewer,
   isStatusConditionActive,
+  normalizeSpecialMove,
   normalizeTrainerItems,
   syncPokeballsFromItems,
 } from '../utils/pokemon5eRules';
@@ -654,6 +658,30 @@ interface CharacterStoreState {
   updateMove: (pokemonId: string, moveId: string, patch: Partial<Move>) => void;
   removeMove: (pokemonId: string, moveId: string) => void;
   adjustMovePp: (pokemonId: string, moveId: string, delta: number) => void;
+
+  // Pokémon Feat & Extra Ability CRUD
+  addPokemonFeat: (pokemonId: string, feat: Omit<PokemonFeat, 'id'>) => void;
+  updatePokemonFeat: (
+    pokemonId: string,
+    featId: string,
+    patch: Partial<PokemonFeat>
+  ) => void;
+  removePokemonFeat: (pokemonId: string, featId: string) => void;
+  addPokemonExtraAbility: (
+    pokemonId: string,
+    ability: Omit<PokemonExtraAbility, 'id'>
+  ) => void;
+  updatePokemonExtraAbility: (
+    pokemonId: string,
+    abilityId: string,
+    patch: Partial<PokemonExtraAbility>
+  ) => void;
+  removePokemonExtraAbility: (pokemonId: string, abilityId: string) => void;
+  syncTraitsFromPoke5e: () => Promise<{
+    ok: boolean;
+    updatedPokemonCount: number;
+    message: string;
+  }>;
 
   // Rest & Utility
   importHistory: SavedTrainerProfile[];
@@ -1944,6 +1972,216 @@ export const useCharacterStore = create<CharacterStoreState>()(
           },
         })),
 
+      addPokemonFeat: (pokemonId, feat) =>
+        set((state) => ({
+          party: {
+            ...state.party,
+            pokemon: state.party.pokemon.map((p) =>
+              p.id === pokemonId
+                ? {
+                    ...p,
+                    feats: [
+                      ...(p.feats ?? []),
+                      {
+                        ...feat,
+                        id: createId('feat'),
+                      },
+                    ],
+                  }
+                : p
+            ),
+          },
+        })),
+
+      updatePokemonFeat: (pokemonId, featId, patch) =>
+        set((state) => ({
+          party: {
+            ...state.party,
+            pokemon: state.party.pokemon.map((p) =>
+              p.id === pokemonId
+                ? {
+                    ...p,
+                    feats: (p.feats ?? []).map((f) =>
+                      f.id === featId ? { ...f, ...patch, id: featId } : f
+                    ),
+                  }
+                : p
+            ),
+          },
+        })),
+
+      removePokemonFeat: (pokemonId, featId) =>
+        set((state) => ({
+          party: {
+            ...state.party,
+            pokemon: state.party.pokemon.map((p) =>
+              p.id === pokemonId
+                ? {
+                    ...p,
+                    feats: (p.feats ?? []).filter((f) => f.id !== featId),
+                  }
+                : p
+            ),
+          },
+        })),
+
+      addPokemonExtraAbility: (pokemonId, ability) =>
+        set((state) => ({
+          party: {
+            ...state.party,
+            pokemon: state.party.pokemon.map((p) =>
+              p.id === pokemonId
+                ? {
+                    ...p,
+                    extraAbilities: [
+                      ...(p.extraAbilities ?? []),
+                      {
+                        ...ability,
+                        id: createId('ab'),
+                      },
+                    ],
+                  }
+                : p
+            ),
+          },
+        })),
+
+      updatePokemonExtraAbility: (pokemonId, abilityId, patch) =>
+        set((state) => ({
+          party: {
+            ...state.party,
+            pokemon: state.party.pokemon.map((p) =>
+              p.id === pokemonId
+                ? {
+                    ...p,
+                    extraAbilities: (p.extraAbilities ?? []).map((ab) =>
+                      ab.id === abilityId ? { ...ab, ...patch, id: abilityId } : ab
+                    ),
+                  }
+                : p
+            ),
+          },
+        })),
+
+      removePokemonExtraAbility: (pokemonId, abilityId) =>
+        set((state) => ({
+          party: {
+            ...state.party,
+            pokemon: state.party.pokemon.map((p) =>
+              p.id === pokemonId
+                ? {
+                    ...p,
+                    extraAbilities: (p.extraAbilities ?? []).filter(
+                      (ab) => ab.id !== abilityId
+                    ),
+                  }
+                : p
+            ),
+          },
+        })),
+
+      syncTraitsFromPoke5e: async () => {
+        const current = get();
+        const readKey =
+          current.party.trainer.poke5eMeta?.readKey?.trim() ||
+          current.party.trainer.poke5eMeta?.trainerId?.trim();
+        if (!readKey) {
+          return {
+            ok: false,
+            updatedPokemonCount: 0,
+            message: 'Trainer ini belum terhubung dengan link poke5e.app.',
+          };
+        }
+
+        try {
+          const remote = await fetchPoke5eTraitsByReadKey(readKey);
+          let updatedPokemonCount = 0;
+
+          set((state) => {
+            const prevTrainerFeats = state.party.trainer.feats ?? [];
+            const remoteTrainerNames = new Set(
+              remote.trainerFeats.map((f) => f.name.trim().toLowerCase())
+            );
+            const localTrainerFeats = prevTrainerFeats.filter(
+              (f) =>
+                f.id.startsWith('feat_') &&
+                !remoteTrainerNames.has(f.name.trim().toLowerCase())
+            );
+
+            const nextPokemon = state.party.pokemon.map((mon) => {
+              const match =
+                remote.pokemonTraits.find(
+                  (t) => mon.id === `poke5e-${t.poke5eId}`
+                ) ??
+                remote.pokemonTraits.find(
+                  (t) =>
+                    t.species.toLowerCase() === mon.species.toLowerCase() &&
+                    t.name.toLowerCase() === mon.name.toLowerCase()
+                );
+
+              if (!match) return mon;
+              updatedPokemonCount += 1;
+
+              const remoteFeatNames = new Set(
+                match.feats.map((f) => f.name.trim().toLowerCase())
+              );
+              const localCustomFeats = (mon.feats ?? []).filter(
+                (f) =>
+                  f.id.startsWith('feat_') &&
+                  !remoteFeatNames.has(f.name.trim().toLowerCase())
+              );
+
+              return {
+                ...mon,
+                ability: match.ability || mon.ability,
+                abilityDescription:
+                  match.abilityDescription.trim() || mon.abilityDescription,
+                extraAbilities:
+                  match.extraAbilities.length > 0
+                    ? match.extraAbilities
+                    : undefined,
+                feats: [...match.feats, ...localCustomFeats],
+              };
+            });
+
+            const nextParty: PartyWorkspace = {
+              trainer: {
+                ...state.party.trainer,
+                feats: [...remote.trainerFeats, ...localTrainerFeats],
+              },
+              pokemon: nextPokemon,
+            };
+
+            return {
+              party: nextParty,
+              importHistory: state.importHistory.map((item) =>
+                item.readKey === readKey || item.trainerId === remote.trainerId
+                  ? { ...item, workspace: nextParty }
+                  : item
+              ),
+            };
+          });
+
+          return {
+            ok: true,
+            updatedPokemonCount,
+            message:
+              updatedPokemonCount > 0
+                ? `Ability & Feat ${updatedPokemonCount} Pokémon disinkronkan dari poke5e.app.`
+                : 'Feat Trainer disinkronkan dari poke5e.app.',
+          };
+        } catch (err) {
+          return {
+            ok: false,
+            updatedPokemonCount: 0,
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Gagal membaca Feat dari poke5e.app.',
+          };
+        }
+      },
+
       longRestParty: () => {
         let syncedInitiative = false;
         set((state) => {
@@ -2035,10 +2273,24 @@ export const useCharacterStore = create<CharacterStoreState>()(
         set((state) => {
           const now = nextMonotonicTimestamp(state.initiativeUpdatedAt);
           const prevTrainer = state.party.trainer;
+          const prevTrainerFeats = prevTrainer.feats ?? [];
+          const incomingTrainerFeatNames = new Set(
+            (workspace.trainer.feats ?? []).map((f) => f.name.trim().toLowerCase())
+          );
+          const preservedLocalTrainerFeats = prevTrainerFeats.filter(
+            (f) =>
+              f.id.startsWith('feat_') &&
+              !incomingTrainerFeatNames.has(f.name.trim().toLowerCase())
+          );
+
           const nextTrainer: TrainerSheet = {
             ...workspace.trainer,
             id: 'trainer',
             kind: 'trainer',
+            feats:
+              workspace.trainer.feats !== undefined
+                ? [...workspace.trainer.feats, ...preservedLocalTrainerFeats]
+                : prevTrainer.feats,
             badges:
               workspace.trainer.badges > 0
                 ? workspace.trainer.badges
@@ -2079,8 +2331,28 @@ export const useCharacterStore = create<CharacterStoreState>()(
                 );
 
               if (!existing) return incoming;
+              const incomingFeatNames = new Set(
+                (incoming.feats ?? []).map((f) => f.name.trim().toLowerCase())
+              );
+              const preservedCustomFeats = (existing.feats ?? []).filter(
+                (f) =>
+                  f.id.startsWith('feat_') &&
+                  !incomingFeatNames.has(f.name.trim().toLowerCase())
+              );
+              const mergedFeats =
+                incoming.feats !== undefined
+                  ? [...incoming.feats, ...preservedCustomFeats]
+                  : existing.feats;
               return {
                 ...incoming,
+                abilityDescription: incoming.abilityDescription.trim()
+                  ? incoming.abilityDescription
+                  : existing.abilityDescription,
+                extraAbilities:
+                  (incoming.extraAbilities?.length ?? 0) > 0
+                    ? incoming.extraAbilities
+                    : existing.extraAbilities,
+                feats: mergedFeats,
                 tempHp: incoming.tempHp > 0 ? incoming.tempHp : existing.tempHp,
                 stabOverride: incoming.stabOverride ?? existing.stabOverride,
                 proficiencyOverride:
@@ -2200,11 +2472,15 @@ export const useCharacterStore = create<CharacterStoreState>()(
           rollMode
         );
 
+        const combinedNote = [statusEval.statusReason, req.extraNote]
+          .filter(Boolean)
+          .join(' · ');
+
         const rawEntry = executeRoll({
           ...req,
           rollMode: statusEval.effectiveRollMode,
           rollDamageTwiceTakeLower: statusEval.rollDamageTwiceTakeLower,
-          statusNote: statusEval.statusReason || undefined,
+          statusNote: combinedNote || undefined,
           customModifier: shouldApplyCustomMod ? customRollModifier : undefined,
           visibility: rollVisibility,
           rollerName: obrState.playerName || 'Local Trainer',
@@ -3418,6 +3694,14 @@ export const useCharacterStore = create<CharacterStoreState>()(
                 ...persisted.party.trainer,
                 items: normalizeTrainerItems(persisted.party.trainer),
               },
+              pokemon: Array.isArray(persisted.party.pokemon)
+                ? persisted.party.pokemon.map((mon) => ({
+                    ...mon,
+                    moves: Array.isArray(mon.moves)
+                      ? mon.moves.map((mv) => normalizeSpecialMove(mv))
+                      : [],
+                  }))
+                : currentState.party.pokemon,
             }
           : currentState.party;
 

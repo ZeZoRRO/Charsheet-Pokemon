@@ -410,24 +410,162 @@ export function getSkillModifier(
   return base;
 }
 
+export interface MagnitudeTier {
+  min: number;
+  max: number;
+  dice: string;
+  label: string;
+}
+
+export const MAGNITUDE_TABLE: MagnitudeTier[] = [
+  { min: 1, max: 5, dice: '1d4', label: 'Magnitude 4' },
+  { min: 6, max: 15, dice: '1d8', label: 'Magnitude 5' },
+  { min: 16, max: 35, dice: '1d10', label: 'Magnitude 6' },
+  { min: 36, max: 65, dice: '1d12', label: 'Magnitude 7' },
+  { min: 66, max: 85, dice: '2d6', label: 'Magnitude 8' },
+  { min: 86, max: 95, dice: '2d8', label: 'Magnitude 9' },
+  { min: 96, max: 100, dice: '2d12', label: 'Magnitude 10' },
+];
+
+export function detectMoveSpecialMechanic(name: string): Move['specialMechanic'] {
+  const normalized = name.trim().toLowerCase();
+  if (normalized === 'rollout' || normalized === 'ice ball') {
+    return 'rollout';
+  }
+  if (normalized === 'magnitude') {
+    return 'magnitude';
+  }
+  return undefined;
+}
+
+export function clampRolloutComboStep(step: number | undefined): number {
+  if (typeof step !== 'number' || !Number.isFinite(step)) return 1;
+  return Math.max(1, Math.min(5, Math.floor(step)));
+}
+
+export function scaleDiceCount(diceExpression: string, multiplier: number): string {
+  const trimmed = diceExpression.trim();
+  if (!trimmed || multiplier <= 1) return trimmed;
+  const match = trimmed.match(/^(\d+)d(\d+)(.*)$/i);
+  if (!match) return trimmed;
+  const count = Math.max(1, parseInt(match[1], 10) * Math.max(1, Math.floor(multiplier)));
+  return `${count}d${match[2]}${match[3]}`;
+}
+
+export function rollMagnitudeTable(): {
+  roll: number;
+  dice: string;
+  label: string;
+} {
+  let roll = 1;
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / 100) * 100;
+    let value = 0;
+    do {
+      crypto.getRandomValues(buf);
+      value = buf[0];
+    } while (value >= limit);
+    roll = (value % 100) + 1;
+  } else {
+    roll = Math.floor(Math.random() * 100) + 1;
+  }
+  const tier =
+    MAGNITUDE_TABLE.find((t) => roll >= t.min && roll <= t.max) ??
+    MAGNITUDE_TABLE[MAGNITUDE_TABLE.length - 1];
+  return { roll, dice: tier.dice, label: tier.label };
+}
+
+export function normalizeSpecialMove<T extends Omit<Move, 'id'> | Move>(move: T): T {
+  const mechanic = move.specialMechanic ?? detectMoveSpecialMechanic(move.name);
+  if (!mechanic) return move;
+
+  if (mechanic === 'rollout') {
+    const nextComboStep = clampRolloutComboStep(move.comboStep);
+    const needsBaseDice = !move.damageDice?.trim();
+    const needsModRule = !move.damageModifierRule || move.damageModifierRule === 'none';
+    if (
+      move.specialMechanic === 'rollout' &&
+      move.comboStep === nextComboStep &&
+      !needsBaseDice &&
+      !needsModRule &&
+      move.isAttack &&
+      move.stabEligible
+    ) {
+      return move;
+    }
+    return {
+      ...move,
+      specialMechanic: 'rollout',
+      comboStep: nextComboStep,
+      damageDice: needsBaseDice ? '1d6' : move.damageDice,
+      damageModifierRule: needsModRule ? 'move' : move.damageModifierRule,
+      isAttack: true,
+      stabEligible: true,
+    };
+  }
+
+  // Magnitude: DEX save, d100 table drives damage dice + MOVE + STAB
+  const nextSave = move.saveAbility ?? 'dex';
+  if (
+    move.specialMechanic === 'magnitude' &&
+    !move.isAttack &&
+    move.saveAbility === nextSave &&
+    move.damageModifierRule === 'move' &&
+    move.damageDice === '' &&
+    move.stabEligible
+  ) {
+    return move;
+  }
+  return {
+    ...move,
+    specialMechanic: 'magnitude',
+    isAttack: false,
+    isAutoHit: undefined,
+    saveAbility: nextSave,
+    damageDice: '',
+    damageByLevel: undefined,
+    damageModifierRule: 'move',
+    stabEligible: true,
+  };
+}
+
 export function getEffectiveMoveDamageDice(pokemon: PokemonSheet, move: Move): string {
+  const mechanic = move.specialMechanic ?? detectMoveSpecialMechanic(move.name);
+  if (mechanic === 'magnitude') {
+    return '';
+  }
+
+  let baseDice = move.damageDice;
   if (move.damageByLevel) {
     const lv = Math.max(1, Math.min(20, Math.floor(pokemon.level || 1)));
     const tiers: DamageLevelTier[] = [17, 10, 5, 1];
+    let found = false;
     for (const tier of tiers) {
       const dice = move.damageByLevel[tier];
       if (lv >= tier && dice) {
-        return dice;
+        baseDice = dice;
+        found = true;
+        break;
       }
     }
-    const fallback =
-      move.damageByLevel[1] ||
-      move.damageByLevel[5] ||
-      move.damageByLevel[10] ||
-      move.damageByLevel[17];
-    if (fallback) return fallback;
+    if (!found) {
+      const fallback =
+        move.damageByLevel[1] ||
+        move.damageByLevel[5] ||
+        move.damageByLevel[10] ||
+        move.damageByLevel[17];
+      if (fallback) baseDice = fallback;
+    }
   }
-  return move.damageDice;
+
+  if (mechanic === 'rollout') {
+    const step = clampRolloutComboStep(move.comboStep);
+    const multiplier = 2 ** (step - 1);
+    return scaleDiceCount(baseDice || '1d6', multiplier);
+  }
+
+  return baseDice;
 }
 
 export function hasMoveStab(pokemon: PokemonSheet, move: Move): boolean {

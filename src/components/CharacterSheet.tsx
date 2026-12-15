@@ -1,4 +1,4 @@
-import { Check, Dices, Edit3, Eye, EyeOff, Heart, Link2, RefreshCw, RotateCcw, Shield, Unlink, User, Zap } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Dices, Edit3, Eye, EyeOff, Heart, Link2, RefreshCw, RotateCcw, Shield, Unlink, User, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { selectActiveCharacter, useCharacterStore } from '../store/useCharacterStore';
 import {
@@ -16,6 +16,8 @@ import {
   SKILL_ABILITY_MAP,
   STATUS_CONDITIONS,
   TYPE_STYLES,
+  clampRolloutComboStep,
+  detectMoveSpecialMechanic,
   formatSignedModifier,
   getAbilityModifier,
   getEffectiveMoveDamageDice,
@@ -30,6 +32,8 @@ import {
   getStatusConditionMeta,
   isStatusConditionActive,
   normalizeStatusCondition,
+  rollMagnitudeTable,
+  scaleDiceCount,
 } from '../utils/pokemon5eRules';
 import {
   getSceneTokenPresence,
@@ -38,6 +42,7 @@ import {
   subscribeTokenSelectionAndScene,
   syncPokemonTokenOverlay,
 } from '../utils/obrTokenSync';
+import { findPoke5eCatalogAbility } from '../utils/poke5eImporter';
 import { AbilityGrid } from './AbilityGrid';
 import { CustomModifierControl } from './CustomModifierControl';
 import { MovesPanel } from './MovesPanel';
@@ -45,6 +50,7 @@ import {
   LeagueBadgeIcon,
   PokeballIcon,
 } from './PokemonAccessories';
+import { PokemonTraitsSummary } from './PokemonTraitsSummary';
 import { RollModeToggle } from './RollModeToggle';
 import { SkillsPanel } from './SkillsPanel';
 import { TrainerBagPanel } from './TrainerBagPanel';
@@ -54,6 +60,8 @@ interface CharacterSheetProps {
 }
 
 type MobileSectionTab = 'stats' | 'moves' | 'bag' | 'notes';
+
+const autoSyncedTrainerTraitKeys = new Set<string>();
 
 export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
   const activeChar = useCharacterStore(selectActiveCharacter);
@@ -72,6 +80,20 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
   const updateMove = useCharacterStore((s) => s.updateMove);
   const removeMove = useCharacterStore((s) => s.removeMove);
   const adjustMovePp = useCharacterStore((s) => s.adjustMovePp);
+  const addPokemonFeat = useCharacterStore((s) => s.addPokemonFeat);
+  const updatePokemonFeat = useCharacterStore((s) => s.updatePokemonFeat);
+  const removePokemonFeat = useCharacterStore((s) => s.removePokemonFeat);
+  const addPokemonExtraAbility = useCharacterStore((s) => s.addPokemonExtraAbility);
+  const updatePokemonExtraAbility = useCharacterStore(
+    (s) => s.updatePokemonExtraAbility
+  );
+  const removePokemonExtraAbility = useCharacterStore(
+    (s) => s.removePokemonExtraAbility
+  );
+  const trainerPoke5eKey = useCharacterStore(
+    (s) => s.party.trainer.poke5eMeta?.readKey || s.party.trainer.poke5eMeta?.trainerId
+  );
+  const syncTraitsFromPoke5e = useCharacterStore((s) => s.syncTraitsFromPoke5e);
   const performRoll = useCharacterStore((s) => s.performRoll);
   const rollMode = useCharacterStore((s) => s.rollMode);
   const customRollModifier = useCharacterStore((s) => s.customRollModifier);
@@ -98,6 +120,9 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
   const [tokenInScene, setTokenInScene] = useState<boolean | null>(null);
   const [tokenNotice, setTokenNotice] = useState<string | null>(null);
   const [isSyncingToken, setIsSyncingToken] = useState(false);
+  const [isSyncingTrainerFeats, setIsSyncingTrainerFeats] = useState(false);
+  const [trainerSyncNotice, setTrainerSyncNotice] = useState<string | null>(null);
+  const [isTrainerFeatsOpen, setIsTrainerFeatsOpen] = useState(false);
 
   const isPokemon = activeChar.kind === 'pokemon';
   const linkedTokenId = isPokemon ? activeChar.linkedTokenId : undefined;
@@ -115,6 +140,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
 
   useEffect(() => {
     setTokenNotice(null);
+    setIsTrainerFeatsOpen(false);
   }, [activeChar.id]);
 
   useEffect(() => {
@@ -122,6 +148,27 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
     const timer = window.setTimeout(() => setTokenNotice(null), 4000);
     return () => window.clearTimeout(timer);
   }, [tokenNotice]);
+
+  useEffect(() => {
+    if (!trainerSyncNotice) return;
+    const timer = window.setTimeout(() => setTrainerSyncNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [trainerSyncNotice]);
+
+  useEffect(() => {
+    if (isPokemon || !trainerPoke5eKey || activeChar.feats !== undefined) return;
+    if (autoSyncedTrainerTraitKeys.has(trainerPoke5eKey)) return;
+    autoSyncedTrainerTraitKeys.add(trainerPoke5eKey);
+
+    let cancelled = false;
+    setIsSyncingTrainerFeats(true);
+    void syncTraitsFromPoke5e().finally(() => {
+      if (!cancelled) setIsSyncingTrainerFeats(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isPokemon, trainerPoke5eKey, activeChar.feats, syncTraitsFromPoke5e]);
 
   useEffect(() => {
     if (!isPokemon || !obrState.isAvailable || !obrState.isReady) {
@@ -314,6 +361,14 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
       adjustMovePp(activeChar.id, move.id, -1);
     }
 
+    const mechanic = move.specialMechanic ?? detectMoveSpecialMechanic(move.name);
+    const rolloutStep =
+      mechanic === 'rollout' ? clampRolloutComboStep(move.comboStep) : undefined;
+    const extraNote =
+      rolloutStep !== undefined
+        ? `Hit ${rolloutStep}/5 · ${2 ** (rolloutStep - 1)}× dice`
+        : undefined;
+
     performRoll({
       characterId: activeChar.id,
       characterName: activeChar.name,
@@ -323,13 +378,54 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
       modifierParts: parts,
       moveType: move.type,
       critThreshold: move.critRange ?? 20,
+      extraNote,
     });
   };
 
-  const handleRollMoveDamage = (move: Move, isCriticalDamage = false) => {
+  const handleRollMoveDamage = (
+    move: Move,
+    isCriticalDamage = false,
+    options?: { burrowedDouble?: boolean }
+  ) => {
     if (!isPokemon) return;
     const dmgInfo = getMoveDamageBonus(activeChar, move);
+    const mechanic = move.specialMechanic ?? detectMoveSpecialMechanic(move.name);
+
+    if (mechanic === 'magnitude') {
+      const rolled = rollMagnitudeTable();
+      const effectiveDice = options?.burrowedDouble
+        ? scaleDiceCount(rolled.dice, 2)
+        : rolled.dice;
+      const extraNote = `d100(${rolled.roll}) → ${rolled.label}: ${rolled.dice}${
+        options?.burrowedDouble ? ' · Burrowed 2×' : ''
+      }`;
+
+      if (!move.isAttack && move.ppCurrent > 0) {
+        adjustMovePp(activeChar.id, move.id, -1);
+      }
+
+      performRoll({
+        characterId: activeChar.id,
+        characterName: activeChar.name,
+        label: `${move.name} (${move.type})`,
+        category: 'damage',
+        diceExpression: effectiveDice,
+        modifier: dmgInfo.totalBonus,
+        modifierParts: dmgInfo.parts,
+        moveType: move.type,
+        isCriticalDamage,
+        extraNote,
+      });
+      return;
+    }
+
     const effectiveDice = getEffectiveMoveDamageDice(activeChar, move) || '1d6';
+    const rolloutStep =
+      mechanic === 'rollout' ? clampRolloutComboStep(move.comboStep) : undefined;
+    const extraNote =
+      rolloutStep !== undefined
+        ? `Hit ${rolloutStep}/5 · ${2 ** (rolloutStep - 1)}× dice`
+        : undefined;
 
     if (!move.isAttack && move.ppCurrent > 0) {
       adjustMovePp(activeChar.id, move.id, -1);
@@ -345,7 +441,13 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
       modifierParts: dmgInfo.parts,
       moveType: move.type,
       isCriticalDamage,
+      extraNote,
     });
+
+    if (rolloutStep !== undefined) {
+      const nextStep = rolloutStep >= 5 ? 1 : rolloutStep + 1;
+      updateMove(activeChar.id, move.id, { comboStep: nextStep });
+    }
   };
 
   const applyCustomHpDelta = (sign: 1 | -1) => {
@@ -548,144 +650,260 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
           backgroundImage: `linear-gradient(125deg, ${primaryTypeHex}16 0%, ${secondaryTypeHex}0C 48%, var(--surface-card) 100%)`,
           borderColor: `${primaryTypeHex}66`,
         }}
-        className="gba-panel p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4"
+        className="gba-panel p-3 sm:p-4 space-y-3"
       >
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg border border-[#CBB59D] dark:border-[#3E342D] bg-[#F7F1E4] dark:bg-[#26211D] shrink-0 overflow-hidden flex items-center justify-center">
-            {showPortraitImg && portraitUrl ? (
-              <img
-                src={portraitUrl}
-                alt={activeChar.name}
-                referrerPolicy="no-referrer"
-                onError={() => setFailedPortraitSrc(portraitUrl)}
-                className="w-full h-full object-cover object-top"
-              />
-            ) : isPokemon ? (
-              <PokeballIcon variant="poke" className="w-6 h-6" />
-            ) : (
-              <User className="w-6 h-6 text-[#B91C1C] dark:text-red-400" />
-            )}
-          </div>
-
-          <div className="space-y-1 min-w-0">
-            {isEditing ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  value={activeChar.name}
-                  onChange={(e) =>
-                    isPokemon
-                      ? updatePokemon(activeChar.id, { name: e.target.value })
-                      : updateTrainer({ name: e.target.value })
-                  }
-                  className="gba-well font-display text-base sm:text-lg font-bold px-2.5 py-1 text-[#231B15] dark:text-[#F3ECE1] w-full sm:w-auto"
-                  aria-label="Character Name"
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg border border-[#CBB59D] dark:border-[#3E342D] bg-[#F7F1E4] dark:bg-[#26211D] shrink-0 overflow-hidden flex items-center justify-center">
+              {showPortraitImg && portraitUrl ? (
+                <img
+                  src={portraitUrl}
+                  alt={activeChar.name}
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedPortraitSrc(portraitUrl)}
+                  className="w-full h-full object-cover object-top"
                 />
-                {isPokemon && (
+              ) : isPokemon ? (
+                <PokeballIcon variant="poke" className="w-6 h-6" />
+              ) : (
+                <User className="w-6 h-6 text-[#B91C1C] dark:text-red-400" />
+              )}
+            </div>
+
+            <div className="space-y-1 min-w-0">
+              {isEditing ? (
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
-                    value={activeChar.species}
+                    value={activeChar.name}
                     onChange={(e) =>
-                      updatePokemon(activeChar.id, { species: e.target.value })
+                      isPokemon
+                        ? updatePokemon(activeChar.id, { name: e.target.value })
+                        : updateTrainer({ name: e.target.value })
                     }
-                    placeholder="Species"
-                    className="gba-well text-sm px-2.5 py-1.5 text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] w-full sm:w-auto"
-                    aria-label="Pokémon Species"
+                    className="gba-well font-display text-base sm:text-lg font-bold px-2.5 py-1 text-[#231B15] dark:text-[#F3ECE1] w-full sm:w-auto"
+                    aria-label="Character Name"
                   />
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#231B15] dark:text-[#F3ECE1]">
-                  {activeChar.name}
-                </h1>
-                {isPokemon && (
-                  <span className="text-xs font-bold">
-                    {activeChar.types.map((t, idx) => (
-                      <span key={t}>
-                        {idx > 0 && <span className="text-[#8C7664] dark:text-[#8C7B6B]"> / </span>}
-                        <span className={TYPE_STYLES[t].text}>{t}</span>
-                      </span>
-                    ))}
+                  {isPokemon && (
+                    <input
+                      type="text"
+                      value={activeChar.species}
+                      onChange={(e) =>
+                        updatePokemon(activeChar.id, { species: e.target.value })
+                      }
+                      placeholder="Species"
+                      className="gba-well text-sm px-2.5 py-1.5 text-[#231B15] dark:text-[#F3ECE1] placeholder:text-[#8C7664] dark:placeholder:text-[#8C7B6B] w-full sm:w-auto"
+                      aria-label="Pokémon Species"
+                    />
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                  <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#231B15] dark:text-[#F3ECE1]">
+                    {activeChar.name}
+                  </h1>
+                  {isPokemon && (
+                    <span className="text-xs font-bold">
+                      {activeChar.types.map((t, idx) => (
+                        <span key={t}>
+                          {idx > 0 && <span className="text-[#8C7664] dark:text-[#8C7B6B]"> / </span>}
+                          <span className={TYPE_STYLES[t].text}>{t}</span>
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  {hasActiveStatus && (
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold uppercase tracking-wider ${currentStatusMeta.badgeBg} ${currentStatusMeta.badgeText} ${currentStatusMeta.badgeBorder}`}
+                    >
+                      {currentStatusMeta.shortCode} · {currentStatusMeta.label}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {isPokemon ? (
+                <p className="text-xs sm:text-sm text-[#6D5848] dark:text-[#A89786] leading-snug">
+                  {activeChar.species} · Lv.{activeChar.level} · SR {activeChar.sr} ·{' '}
+                  {activeChar.nature} Nature
+                  {activeChar.heldItem ? ` · Held: ${activeChar.heldItem}` : ''}
+                </p>
+              ) : (
+                <p className="text-xs sm:text-sm text-[#6D5848] dark:text-[#A89786] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+                  <span>
+                    {activeChar.trainerClass} · Lv.{activeChar.level}
                   </span>
-                )}
-                {hasActiveStatus && (
-                  <span
-                    className={`inline-flex items-center px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold uppercase tracking-wider ${currentStatusMeta.badgeBg} ${currentStatusMeta.badgeText} ${currentStatusMeta.badgeBorder}`}
-                  >
-                    {currentStatusMeta.shortCode} · {currentStatusMeta.label}
+                  {activeChar.origin && <span>· {activeChar.origin}</span>}
+                  <span className="inline-flex items-center gap-1">
+                    · <LeagueBadgeIcon className="w-3.5 h-3.5" /> {activeChar.badges} Badges
                   </span>
-                )}
-              </div>
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 relative z-10">
+            <button
+              type="button"
+              onClick={handleRollInitiative}
+              className="gba-btn min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-[#92400E] dark:text-amber-300 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/60 dark:border-amber-700/60 cursor-pointer whitespace-nowrap"
+            >
+              <Dices className="w-3.5 h-3.5" />
+              <span>Initiative</span>
+              <span className="font-mono tabular-nums text-xs">
+                {formatSignedModifier(initBonus)}
+              </span>
+            </button>
+
+            {!isPokemon && isEditing && (
+              <button
+                type="button"
+                onClick={resetTrainerToBlank}
+                title="Clear Trainer sheet to blank level 1 defaults"
+                className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Blank</span>
+              </button>
             )}
 
-            {isPokemon ? (
-              <p className="text-xs sm:text-sm text-[#6D5848] dark:text-[#A89786] leading-snug">
-                {activeChar.species} · Lv.{activeChar.level} · SR {activeChar.sr} ·{' '}
-                {activeChar.nature} Nature · Ability: {activeChar.ability}
-                {activeChar.heldItem ? ` · Held: ${activeChar.heldItem}` : ''}
-              </p>
-            ) : (
-              <p className="text-xs sm:text-sm text-[#6D5848] dark:text-[#A89786] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
-                <span>
-                  {activeChar.trainerClass} · Lv.{activeChar.level}
-                </span>
-                {activeChar.origin && <span>· {activeChar.origin}</span>}
-                <span className="inline-flex items-center gap-1">
-                  · <LeagueBadgeIcon className="w-3.5 h-3.5" /> {activeChar.badges} Badges
-                </span>
-              </p>
-            )}
+            <button
+              type="button"
+              onClick={() => setIsEditing((prev) => !prev)}
+              className={`gba-btn min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                isEditing
+                  ? 'bg-[#15803D] hover:bg-[#166534] border-[#14532D] text-white'
+                  : 'bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1]'
+              }`}
+            >
+              {isEditing ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Done</span>
+                </>
+              ) : (
+                <>
+                  <Edit3 className="w-3.5 h-3.5 text-[#6D5848] dark:text-[#A89786]" />
+                  <span>Edit Sheet</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 relative z-10">
-          <button
-            type="button"
-            onClick={handleRollInitiative}
-            className="gba-btn min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-[#92400E] dark:text-amber-300 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/60 dark:border-amber-700/60 cursor-pointer whitespace-nowrap"
-          >
-            <Dices className="w-3.5 h-3.5" />
-            <span>Initiative</span>
-            <span className="font-mono tabular-nums text-xs">
-              {formatSignedModifier(initBonus)}
-            </span>
-          </button>
+        {isPokemon ? (
+          <PokemonTraitsSummary
+            pokemon={activeChar}
+            isSheetEditing={isEditing}
+            linkedReadKey={trainerPoke5eKey}
+            onSyncFromPoke5e={syncTraitsFromPoke5e}
+            onUpdatePokemon={updatePokemon}
+            onAddFeat={addPokemonFeat}
+            onUpdateFeat={updatePokemonFeat}
+            onRemoveFeat={removePokemonFeat}
+            onAddExtraAbility={addPokemonExtraAbility}
+            onUpdateExtraAbility={updatePokemonExtraAbility}
+            onRemoveExtraAbility={removePokemonExtraAbility}
+          />
+        ) : (
+          ((activeChar.feats?.length ?? 0) > 0 || Boolean(trainerPoke5eKey)) && (
+            <div className="pt-3 border-t border-[#D5C2AE]/75 dark:border-[#3E342D] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsTrainerFeatsOpen((prev) => !prev)}
+                  className="flex items-baseline gap-2 min-w-0 flex-1 text-left group cursor-pointer"
+                  aria-expanded={isTrainerFeatsOpen}
+                >
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9A3412] dark:text-amber-400 shrink-0">
+                    Trainer Feats
+                  </span>
+                  <span className="text-xs font-mono text-[#6D5848] dark:text-[#A89786] shrink-0">
+                    ({activeChar.feats?.length ?? 0})
+                  </span>
+                  {!isTrainerFeatsOpen && (activeChar.feats?.length ?? 0) > 0 && (
+                    <span className="text-xs text-[#4B3B2E] dark:text-[#CFC1B2] truncate group-hover:underline">
+                      {activeChar.feats?.map((f) => f.name).join(', ')}
+                    </span>
+                  )}
+                </button>
 
-          {!isPokemon && isEditing && (
-            <button
-              type="button"
-              onClick={resetTrainerToBlank}
-              title="Clear Trainer sheet to blank level 1 defaults"
-              className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer whitespace-nowrap"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Blank</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsEditing((prev) => !prev)}
-            className={`gba-btn min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap ${
-              isEditing
-                ? 'bg-[#15803D] hover:bg-[#166534] border-[#14532D] text-white'
-                : 'bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1]'
-            }`}
-          >
-            {isEditing ? (
-              <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Done</span>
-              </>
-            ) : (
-              <>
-                <Edit3 className="w-3.5 h-3.5 text-[#6D5848] dark:text-[#A89786]" />
-                <span>Edit Sheet</span>
-              </>
-            )}
-          </button>
-        </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  {trainerPoke5eKey && (
+                    <button
+                      type="button"
+                      disabled={isSyncingTrainerFeats}
+                      onClick={async () => {
+                        setIsSyncingTrainerFeats(true);
+                        setTrainerSyncNotice(null);
+                        try {
+                          const result = await syncTraitsFromPoke5e();
+                          setTrainerSyncNotice(result.message);
+                        } finally {
+                          setIsSyncingTrainerFeats(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1D4ED8] dark:text-sky-400 hover:underline disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw
+                        className={`w-3 h-3 ${isSyncingTrainerFeats ? 'animate-spin' : ''}`}
+                      />
+                      <span>
+                        {isSyncingTrainerFeats ? 'Menyinkronkan...' : 'Sync poke5e.app'}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsTrainerFeatsOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#CBB59D] dark:border-[#3E342D] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] text-[11px] font-medium text-[#4B3B2E] dark:text-[#CFC1B2] cursor-pointer"
+                    aria-expanded={isTrainerFeatsOpen}
+                    aria-label={isTrainerFeatsOpen ? 'Tutup Trainer Feats' : 'Buka Trainer Feats'}
+                  >
+                    <span>{isTrainerFeatsOpen ? 'Tutup' : 'Buka'}</span>
+                    {isTrainerFeatsOpen ? (
+                      <ChevronUp className="w-3 h-3" />
+                    ) : (
+                      <ChevronDown className="w-3 h-3" />
+                    )}
+                  </button>
+                </div>
+              </div>
+              {trainerSyncNotice && (
+                <p className="text-[11px] font-medium text-[#1D4ED8] dark:text-sky-400">
+                  {trainerSyncNotice}
+                </p>
+              )}
+              {isTrainerFeatsOpen && (
+                (activeChar.feats?.length ?? 0) > 0 ? (
+                  <div className="divide-y divide-[#D5C2AE]/55 dark:divide-[#3E342D]/70">
+                    {activeChar.feats?.map((feat) => (
+                      <div key={feat.id} className="py-1.5 first:pt-0 last:pb-0 space-y-0.5">
+                        <div className="text-xs sm:text-sm font-bold text-[#231B15] dark:text-[#F3ECE1]">
+                          {feat.name}
+                        </div>
+                        {feat.description && (
+                          <p className="text-xs text-[#4B3B2E] dark:text-[#CFC1B2] leading-relaxed">
+                            {feat.description}
+                          </p>
+                        )}
+                        {feat.notes && (
+                          <p className="text-[11px] text-[#6D5848] dark:text-[#A89786]">
+                            <span className="font-semibold">Catatan:</span> {feat.notes}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs italic text-[#6D5848] dark:text-[#A89786]">
+                    Belum ada Trainer Feat di karakter poke5e.app ini.
+                  </p>
+                )
+              )}
+            </div>
+          )
+        )}
       </section>
 
       {/* Edit Metadata Row */}
@@ -870,16 +1088,35 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
               </div>
 
               <div>
-                <label className="block text-xs text-[#6D5848] dark:text-[#A89786] mb-1">
-                  Ability Description
-                </label>
-                <input
-                  type="text"
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs text-[#6D5848] dark:text-[#A89786]">
+                    Ability Description
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pokeId = activeChar.id;
+                      void findPoke5eCatalogAbility(activeChar.ability).then((match) => {
+                        if (match) {
+                          updatePokemon(pokeId, {
+                            ability: match.name,
+                            abilityDescription: match.description,
+                          });
+                        }
+                      });
+                    }}
+                    className="text-[11px] font-medium text-[#1D4ED8] dark:text-sky-400 hover:underline cursor-pointer"
+                  >
+                    Muat dari poke5e.app
+                  </button>
+                </div>
+                <textarea
+                  rows={2}
                   value={activeChar.abilityDescription}
                   onChange={(e) =>
                     updatePokemon(activeChar.id, { abilityDescription: e.target.value })
                   }
-                  className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1]"
+                  className="gba-well w-full px-2.5 py-1.5 text-xs text-[#231B15] dark:text-[#F3ECE1] resize-y"
                 />
               </div>
 
@@ -1430,21 +1667,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
       <div className="lg:hidden space-y-3.5">
         {isPokemon ? (
           <>
-            {mobileSubTab === 'moves' && (
-              <>
-                {activeChar.abilityDescription && (
-                  <section className="gba-panel px-3.5 py-3">
-                    <div className="font-display text-xs font-bold text-[#9A3412] dark:text-amber-400">
-                      Ability: {activeChar.ability}
-                    </div>
-                    <p className="text-xs sm:text-sm text-[#4B3B2E] dark:text-[#CFC1B2] mt-1 leading-relaxed">
-                      {activeChar.abilityDescription}
-                    </p>
-                  </section>
-                )}
-                {pokemonMovesElement}
-              </>
-            )}
+            {mobileSubTab === 'moves' && pokemonMovesElement}
             {mobileSubTab === 'stats' && (
               <>
                 {abilityGridElement}
@@ -1469,17 +1692,6 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
 
       {/* Desktop Multi-Section View (lg+) */}
       <div className="hidden lg:block space-y-4">
-        {isPokemon && activeChar.abilityDescription && (
-          <section className="gba-panel px-4 py-3">
-            <div className="font-display text-xs font-bold text-[#9A3412] dark:text-amber-400">
-              Ability: {activeChar.ability}
-            </div>
-            <p className="text-sm text-[#4B3B2E] dark:text-[#CFC1B2] mt-1 leading-relaxed">
-              {activeChar.abilityDescription}
-            </p>
-          </section>
-        )}
-
         {abilityGridElement}
 
         {isPokemon ? (

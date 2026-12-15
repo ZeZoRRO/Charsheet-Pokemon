@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Crosshair, Edit3, Flame, Minus, Plus, ShieldAlert, Sparkles, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, Crosshair, Edit3, Flame, Minus, Plus, RotateCcw, ShieldAlert, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AbilityKey,
@@ -15,8 +15,11 @@ import {
 import {
   ABILITY_KEYS,
   ABILITY_LABELS,
+  MAGNITUDE_TABLE,
   POKEMON_TYPES,
   TYPE_STYLES,
+  clampRolloutComboStep,
+  detectMoveSpecialMechanic,
   formatSignedModifier,
   getAbilityModifier,
   getEffectiveMoveDamageDice,
@@ -31,7 +34,11 @@ import {
 interface MovesPanelProps {
   pokemon: PokemonSheet;
   onRollAttack: (move: Move) => void;
-  onRollDamage: (move: Move, isCriticalDamage?: boolean) => void;
+  onRollDamage: (
+    move: Move,
+    isCriticalDamage?: boolean,
+    options?: { burrowedDouble?: boolean }
+  ) => void;
   onAdjustPp: (moveId: string, delta: number) => void;
   onAddMove: (move: Omit<Move, 'id'>) => void;
   onUpdateMove: (moveId: string, patch: Partial<Move>) => void;
@@ -484,6 +491,12 @@ export function MovesPanel({
             const hasMultiPower =
               Array.isArray(move.powerOptions) && move.powerOptions.length > 1;
             const isEditingThis = editingMoveId === move.id;
+            const specialMechanic =
+              move.specialMechanic ?? detectMoveSpecialMechanic(move.name);
+            const rolloutStep =
+              specialMechanic === 'rollout'
+                ? clampRolloutComboStep(move.comboStep)
+                : 1;
 
             return (
               <div key={move.id} className="gba-panel p-3 flex flex-col gap-2 min-w-0">
@@ -775,6 +788,60 @@ export function MovesPanel({
                   </div>
                 )}
 
+                {/* Special Mechanic Controls: Rollout / Ice Ball Combo */}
+                {specialMechanic === 'rollout' && (
+                  <div className="gba-well px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[11px] font-bold uppercase text-[#9A3412] dark:text-amber-400 mr-1">
+                        Combo
+                      </span>
+                      {[1, 2, 3, 4, 5].map((step) => {
+                        const isActive = rolloutStep === step;
+                        const mult = 2 ** (step - 1);
+                        return (
+                          <button
+                            key={step}
+                            type="button"
+                            onClick={() => onUpdateMove(move.id, { comboStep: step })}
+                            title={`Putaran ${step}: ${mult}× dadu damage`}
+                            className={`px-2 py-1 text-[11px] font-mono font-semibold rounded border cursor-pointer transition-colors ${
+                              isActive
+                                ? 'bg-[#C62828] text-white border-[#991B1B]'
+                                : 'bg-[#FFFDF9] dark:bg-[#26211D] text-[#4B3B2E] dark:text-[#CFC1B2] border-[#CBB59D] dark:border-[#3E342D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26]'
+                            }`}
+                          >
+                            H{step}·{mult}×
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateMove(move.id, { comboStep: 1 })}
+                      disabled={rolloutStep === 1}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#6D5848] dark:text-[#A89786] hover:text-[#231B15] dark:hover:text-[#F3ECE1] disabled:opacity-40 cursor-pointer"
+                      title="Reset combo ke Hit 1 (saat meleset atau ganti move)"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Reset</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Special Mechanic Controls: Magnitude d100 Table Summary */}
+                {specialMechanic === 'magnitude' && (
+                  <div className="gba-well px-2.5 py-1.5 text-[11px] text-[#4B3B2E] dark:text-[#CFC1B2] flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono">
+                    <span className="font-bold uppercase text-[#9A3412] dark:text-amber-400">
+                      d100
+                    </span>
+                    {MAGNITUDE_TABLE.map((t) => (
+                      <span key={t.label}>
+                        {t.min}–{t.max}:{t.dice}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 {/* Battle Command Buttons */}
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-2 border-t border-[#E6DAC8] dark:border-[#3E342D]">
                   {move.isAttack && (
@@ -812,40 +879,70 @@ export function MovesPanel({
                     </div>
                   )}
 
-                  {effectiveDice && (
+                  {specialMechanic === 'magnitude' ? (
                     <>
                       <button
                         type="button"
                         onClick={() => onRollDamage(move, false)}
-                        title={
-                          dmgInfo.parts.length > 0
-                            ? `${effectiveDice} + ${dmgInfo.parts.join(' + ')}`
-                            : effectiveDice
-                        }
+                        title={`Otomatis lempar d100 untuk menentukan dadu Magnitude${dmgInfo.parts.length > 0 ? ` + ${dmgInfo.parts.join(' + ')}` : ''}`}
                         className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer whitespace-nowrap"
                       >
                         <Flame className="w-3.5 h-3.5 shrink-0" />
-                        <span>Dmg</span>
-                        <span className="font-mono tabular-nums text-xs">
-                          {effectiveDice}
-                          {dmgInfo.totalBonus !== 0
-                            ? ` ${formatSignedModifier(dmgInfo.totalBonus)}`
-                            : ''}
-                        </span>
+                        <span>Dmg (d100)</span>
+                        {dmgInfo.totalBonus !== 0 && (
+                          <span className="font-mono tabular-nums text-xs">
+                            {formatSignedModifier(dmgInfo.totalBonus)}
+                          </span>
+                        )}
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => onRollDamage(move, true)}
-                        title="Roll Critical Hit Damage (2× damage dice)"
+                        onClick={() =>
+                          onRollDamage(move, false, { burrowedDouble: true })
+                        }
+                        title="Target sedang Dig / menggali tanah (2× dadu Magnitude)"
                         className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 text-xs font-bold text-[#92400E] dark:text-amber-300 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/60 dark:border-amber-700/60 cursor-pointer whitespace-nowrap"
                       >
-                        <span>Crit 2×</span>
+                        <span>Burrowed 2×</span>
                       </button>
                     </>
+                  ) : (
+                    effectiveDice && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onRollDamage(move, false)}
+                          title={
+                            dmgInfo.parts.length > 0
+                              ? `${effectiveDice} + ${dmgInfo.parts.join(' + ')}`
+                              : effectiveDice
+                          }
+                          className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer whitespace-nowrap"
+                        >
+                          <Flame className="w-3.5 h-3.5 shrink-0" />
+                          <span>Dmg</span>
+                          <span className="font-mono tabular-nums text-xs">
+                            {effectiveDice}
+                            {dmgInfo.totalBonus !== 0
+                              ? ` ${formatSignedModifier(dmgInfo.totalBonus)}`
+                              : ''}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onRollDamage(move, true)}
+                          title="Roll Critical Hit Damage (2× damage dice)"
+                          className="gba-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 text-xs font-bold text-[#92400E] dark:text-amber-300 bg-[#FEF3C7] dark:bg-amber-950/60 hover:bg-[#FDE68A] dark:hover:bg-amber-900/60 border-[#D97706]/60 dark:border-amber-700/60 cursor-pointer whitespace-nowrap"
+                        >
+                          <span>Crit 2×</span>
+                        </button>
+                      </>
+                    )
                   )}
 
-                  {!move.isAttack && !effectiveDice && (
+                  {!move.isAttack && !effectiveDice && specialMechanic !== 'magnitude' && (
                     <button
                       type="button"
                       onClick={() => onAdjustPp(move.id, -1)}

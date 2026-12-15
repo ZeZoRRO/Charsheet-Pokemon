@@ -36,6 +36,8 @@ export interface RollRequest {
   rollDamageTwiceTakeLower?: boolean;
   /** Explanatory status note attached to RollEntry */
   statusNote?: string;
+  /** Optional special move note (e.g. Magnitude d100 tier or Rollout combo step) */
+  extraNote?: string;
 }
 
 /**

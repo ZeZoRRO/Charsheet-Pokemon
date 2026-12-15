@@ -8,6 +8,8 @@ import {
   PartyWorkspace,
   Poke5eFileEntry,
   Poke5eImportResult,
+  PokemonExtraAbility,
+  PokemonFeat,
   PokemonSheet,
   PokemonType,
   SkillName,
@@ -16,6 +18,7 @@ import {
   TrainerItem,
   TrainerSheet,
 } from '../types/pokemon5e';
+import { findPokemonFeatPreset } from './poke5eFeatsCatalog';
 import {
   ABILITY_KEYS,
   ALL_SKILLS,
@@ -24,6 +27,7 @@ import {
   createEmptySkills,
   createId,
   mapPoke5eItemTypeToCategory,
+  normalizeSpecialMove,
   normalizeTrainerItems,
   syncPokeballsFromItems,
 } from './pokemon5eRules';
@@ -87,11 +91,28 @@ export interface Poke5eMoveRef {
   };
 }
 
+export interface Poke5eAbilityRef {
+  id: string;
+  name: string;
+  description: string;
+  aliases?: string[];
+  deprecated?: boolean;
+}
+
+interface Poke5eSpeciesAbilityRef {
+  id?: string;
+  referenceId?: string;
+  name?: string;
+  description?: string;
+  hidden?: boolean;
+}
+
 interface Poke5eSpeciesRef {
   id: string;
   name: string;
   sr?: number | string;
   type?: string[];
+  abilities?: Poke5eSpeciesAbilityRef[];
   media?: {
     main?: string;
     sprite?: string;
@@ -115,7 +136,36 @@ let cachedRefData: {
   itemsById: Map<string, Poke5eItemRef>;
   itemsByName: Map<string, Poke5eItemRef>;
   itemsList: Poke5eItemRef[];
+  abilitiesById: Map<string, Poke5eAbilityRef>;
+  abilitiesByName: Map<string, Poke5eAbilityRef>;
+  abilitiesList: Poke5eAbilityRef[];
 } | null = null;
+
+function indexAbilityRef(
+  ability: Poke5eAbilityRef,
+  abilitiesById: Map<string, Poke5eAbilityRef>,
+  abilitiesByName: Map<string, Poke5eAbilityRef>,
+  abilitiesList: Poke5eAbilityRef[]
+) {
+  if (!ability?.id || !ability?.name) return;
+  const idKey = ability.id.trim().toLowerCase();
+  const nameKey = ability.name.trim().toLowerCase();
+  if (!abilitiesById.has(idKey)) {
+    abilitiesById.set(idKey, ability);
+    if (!ability.deprecated) {
+      abilitiesList.push(ability);
+    }
+  }
+  if (!abilitiesByName.has(nameKey)) {
+    abilitiesByName.set(nameKey, ability);
+  }
+  for (const alias of ability.aliases ?? []) {
+    const aliasKey = alias.trim().toLowerCase();
+    if (aliasKey && !abilitiesById.has(aliasKey)) {
+      abilitiesById.set(aliasKey, ability);
+    }
+  }
+}
 
 async function getPoke5eReferenceData() {
   if (cachedRefData) return cachedRefData;
@@ -126,6 +176,9 @@ async function getPoke5eReferenceData() {
   const itemsById = new Map<string, Poke5eItemRef>();
   const itemsByName = new Map<string, Poke5eItemRef>();
   const itemsList: Poke5eItemRef[] = [];
+  const abilitiesById = new Map<string, Poke5eAbilityRef>();
+  const abilitiesByName = new Map<string, Poke5eAbilityRef>();
+  const abilitiesList: Poke5eAbilityRef[] = [];
 
   await Promise.all([
     fetch('https://poke5e.app/moves.json')
@@ -161,6 +214,35 @@ async function getPoke5eReferenceData() {
         }
       })
       .catch(() => {}),
+    (async () => {
+      let loaded = false;
+      try {
+        const res = await fetch('https://poke5e.app/srd/v1/2024/abilities.json');
+        if (res.ok) {
+          const json = (await res.json()) as { values?: Poke5eAbilityRef[] };
+          for (const ab of json.values ?? []) {
+            indexAbilityRef(ab, abilitiesById, abilitiesByName, abilitiesList);
+          }
+          loaded = abilitiesList.length > 0;
+        }
+      } catch {
+        // Fallback below
+      }
+      if (!loaded) {
+        try {
+          const res = await fetch('https://poke5e.app/data/abilities.json');
+          if (res.ok) {
+            const json = (await res.json()) as { items?: Poke5eAbilityRef[] };
+            for (const ab of json.items ?? []) {
+              indexAbilityRef(ab, abilitiesById, abilitiesByName, abilitiesList);
+            }
+          }
+        } catch {
+          // Ignore network errors cleanly
+        }
+      }
+      abilitiesList.sort((a, b) => a.name.localeCompare(b.name));
+    })(),
   ]);
 
   const data = {
@@ -170,8 +252,16 @@ async function getPoke5eReferenceData() {
     itemsById,
     itemsByName,
     itemsList,
+    abilitiesById,
+    abilitiesByName,
+    abilitiesList,
   };
-  if (movesById.size > 0 || speciesById.size > 0 || itemsList.length > 0) {
+  if (
+    movesById.size > 0 ||
+    speciesById.size > 0 ||
+    itemsList.length > 0 ||
+    abilitiesList.length > 0
+  ) {
     cachedRefData = data;
   }
   return data;
@@ -197,6 +287,24 @@ export async function findPoke5eCatalogItem(
     ref.itemsById.get(key) ??
     ref.itemsByName.get(key) ??
     ref.itemsById.get(key.replace(/[\s_]+/g, '-'))
+  );
+}
+
+export async function getPoke5eCatalogAbilities(): Promise<Poke5eAbilityRef[]> {
+  const ref = await getPoke5eReferenceData();
+  return ref.abilitiesList;
+}
+
+export async function findPoke5eCatalogAbility(
+  nameOrId: string
+): Promise<Poke5eAbilityRef | undefined> {
+  const key = nameOrId.trim().toLowerCase();
+  if (!key) return undefined;
+  const ref = await getPoke5eReferenceData();
+  return (
+    ref.abilitiesById.get(key) ??
+    ref.abilitiesByName.get(key) ??
+    ref.abilitiesById.get(key.replace(/[\s_]+/g, '-'))
   );
 }
 
@@ -391,6 +499,69 @@ function parseMove(raw: Record<string, unknown>): Move {
   };
 }
 
+function formatSlugLabel(raw: string): string {
+  return raw
+    .trim()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function parseFeatListFromJson(rawFeats: unknown): PokemonFeat[] {
+  if (!Array.isArray(rawFeats)) return [];
+  return rawFeats
+    .map((f): PokemonFeat | null => {
+      if (typeof f === 'string') {
+        const name = f.trim();
+        if (!name) return null;
+        const preset = findPokemonFeatPreset(name);
+        return {
+          id: createId('feat'),
+          name: preset?.name || name,
+          description: preset?.description || '',
+          isCustom: !preset || undefined,
+        };
+      }
+      if (f && typeof f === 'object') {
+        const rec = f as Record<string, unknown>;
+        const rawName = String(rec.name ?? rec.feat_name ?? '').trim();
+        if (!rawName) return null;
+        const preset = findPokemonFeatPreset(rawName);
+        const rawDesc = String(rec.description || '').trim();
+        const rawNotes = typeof rec.notes === 'string' ? rec.notes.trim() : '';
+        const explicitCustom =
+          typeof rec.isCustom === 'boolean'
+            ? rec.isCustom
+            : typeof rec.is_custom === 'boolean'
+              ? rec.is_custom
+              : undefined;
+        if (explicitCustom === false && preset) {
+          const derivedNotes =
+            rawNotes ||
+            (rawDesc && rawDesc.toLowerCase() !== preset.description.toLowerCase()
+              ? rawDesc
+              : undefined);
+          return {
+            id: String(rec.id || createId('feat')),
+            name: preset.name,
+            description: preset.description,
+            ...(derivedNotes ? { notes: derivedNotes } : {}),
+            isCustom: false,
+          };
+        }
+        const desc = rawDesc || preset?.description || '';
+        return {
+          id: String(rec.id || createId('feat')),
+          name: rawName,
+          description: desc,
+          ...(rawNotes ? { notes: rawNotes } : {}),
+          isCustom: explicitCustom !== undefined ? explicitCustom || undefined : !preset || undefined,
+        };
+      }
+      return null;
+    })
+    .filter((f): f is PokemonFeat => f !== null);
+}
+
 function parsePokemon(raw: Record<string, unknown>): PokemonSheet {
   const hpObj = raw.hp as Record<string, unknown> | undefined;
   const hpMax = Number(raw.hpMax ?? hpObj?.max ?? raw.maxHp ?? 30);
@@ -407,6 +578,18 @@ function parsePokemon(raw: Record<string, unknown>): PokemonSheet {
     | Record<string, unknown>
     | undefined;
 
+  const extraAbilitiesRaw = Array.isArray(raw.extraAbilities) ? raw.extraAbilities : [];
+  const extraAbilities: PokemonExtraAbility[] = extraAbilitiesRaw
+    .filter((ab): ab is Record<string, unknown> => Boolean(ab && typeof ab === 'object'))
+    .map((ab) => ({
+      id: String(ab.id || createId('ab')),
+      name: String(ab.name || '').trim(),
+      description: String(ab.description || '').trim(),
+    }))
+    .filter((ab) => Boolean(ab.name));
+
+  const feats = parseFeatListFromJson(raw.feats);
+
   return {
     id: String(raw.id || createId('poke')),
     kind: 'pokemon',
@@ -418,6 +601,8 @@ function parsePokemon(raw: Record<string, unknown>): PokemonSheet {
     nature: String(raw.nature || 'Hardy'),
     ability: String(raw.ability || raw.pokeAbility || 'None'),
     abilityDescription: String(raw.abilityDescription || ''),
+    ...(extraAbilities.length > 0 ? { extraAbilities } : {}),
+    ...(feats.length > 0 ? { feats } : {}),
     hpCurrent: Number.isFinite(hpCurrent) ? hpCurrent : 30,
     hpMax: Number.isFinite(hpMax) ? hpMax : 30,
     tempHp: Number(raw.tempHp ?? 0),
@@ -606,10 +791,33 @@ interface SupabaseFakemonRow {
   species_name: string;
   sr?: string | number | null;
   type?: string[] | null;
+  abilities?: string[] | null;
+  hidden_abilities?: string[] | null;
+  ability_pool?: {
+    normal?: Poke5eSpeciesAbilityRef[];
+    hidden?: Poke5eSpeciesAbilityRef[];
+  } | null;
   normal_portrait_filename?: string | null;
   normal_sprite_filename?: string | null;
   shiny_portrait_filename?: string | null;
   shiny_sprite_filename?: string | null;
+}
+
+interface SupabasePokemonFeatRow {
+  id: number | string;
+  pokemon_id?: number;
+  feat_name: string;
+  description?: string | null;
+  is_custom?: boolean;
+  rank?: number;
+}
+
+interface SupabaseTrainerFeatRow {
+  id: number | string;
+  feat_name: string;
+  description?: string | null;
+  is_custom?: boolean;
+  rank?: number;
 }
 
 interface SupabaseMoveRow {
@@ -793,7 +1001,7 @@ export function mapPoke5eRefToMove(
     damageModifierRule !== 'level' &&
     (!ref.damage?.type || ref.damage.type.length > 0);
 
-  return {
+  return normalizeSpecialMove({
     name: ref.name,
     type: normalizePokemonType(ref.type ?? 'Normal'),
     ppCurrent: Number(ref.pp ?? 15),
@@ -811,7 +1019,7 @@ export function mapPoke5eRefToMove(
     range: ref.range || 'Melee (5 ft)',
     castingTime: ref.time || '1 Action',
     description: desc,
-  };
+  });
 }
 
 function mapSupabaseMove(
@@ -884,7 +1092,7 @@ function mapSupabaseMove(
       ? `${row.custom_range_value} ft`
       : row.custom_range_type || ref?.range || 'Melee (5 ft)';
 
-  return {
+  return normalizeSpecialMove({
     id: String(row.id || createId('mv')),
     name:
       ref?.name ||
@@ -907,7 +1115,7 @@ function mapSupabaseMove(
     range: customRange,
     castingTime: row.custom_time || ref?.time || '1 Action',
     description: desc,
-  };
+  });
 }
 
 function mapSupabaseInventoryRowsToBag(
@@ -963,6 +1171,329 @@ function mapSupabaseInventoryRowsToBag(
   };
 }
 
+function mapSupabaseFeatRow(
+  featRow: SupabasePokemonFeatRow | SupabaseTrainerFeatRow
+): PokemonFeat | null {
+  const rawFeatName = String(featRow.feat_name || '').trim();
+  if (!rawFeatName) return null;
+  const preset = findPokemonFeatPreset(rawFeatName);
+  const rawDesc =
+    typeof featRow.description === 'string' ? featRow.description.trim() : '';
+
+  if (!featRow.is_custom && preset) {
+    const extraNotes =
+      rawDesc && rawDesc.toLowerCase() !== preset.description.toLowerCase()
+        ? rawDesc
+        : undefined;
+    return {
+      id: `feat-${featRow.id}`,
+      name: preset.name,
+      description: preset.description,
+      ...(extraNotes ? { notes: extraNotes } : {}),
+      isCustom: false,
+    };
+  }
+
+  return {
+    id: `feat-${featRow.id}`,
+    name: rawFeatName,
+    description: rawDesc || preset?.description || '',
+    isCustom: Boolean(featRow.is_custom) || !preset || undefined,
+  };
+}
+
+async function fetchFakemonMapByReadKeys(
+  fakemonReadKeys: string[]
+): Promise<Map<string, SupabaseFakemonRow>> {
+  const fakemonBySpeciesId = new Map<string, SupabaseFakemonRow>();
+  if (fakemonReadKeys.length === 0) return fakemonBySpeciesId;
+  const fakemonResults = await Promise.all(
+    fakemonReadKeys.map((readKey) =>
+      callPoke5eRpc<SupabaseFakemonRow | null>(
+        'get_fakemon',
+        { _read_key: readKey },
+        true
+      ).catch(() => null)
+    )
+  );
+  fakemonReadKeys.forEach((readKey, idx) => {
+    const fakemonRow = fakemonResults[idx];
+    if (fakemonRow) {
+      fakemonBySpeciesId.set(`f.${readKey.toLowerCase()}`, fakemonRow);
+    }
+  });
+  return fakemonBySpeciesId;
+}
+
+async function resolvePokemonFeatsByPartyRows(
+  partyRows: SupabasePokemonRow[],
+  trainerPokemonFeatRows: SupabasePokemonFeatRow[]
+): Promise<Map<number, SupabasePokemonFeatRow[]>> {
+  const featsByPokemonId = new Map<number, SupabasePokemonFeatRow[]>();
+  for (const featRow of trainerPokemonFeatRows) {
+    if (typeof featRow.pokemon_id !== 'number') continue;
+    const list = featsByPokemonId.get(featRow.pokemon_id) ?? [];
+    list.push(featRow);
+    featsByPokemonId.set(featRow.pokemon_id, list);
+  }
+
+  if (featsByPokemonId.size === 0 && partyRows.length > 0) {
+    const perPokemonResults = await Promise.all(
+      partyRows.map((row) =>
+        callPoke5eRpc<SupabasePokemonFeatRow[]>('get_pokemon_feats', {
+          _pokemon_id: row.id,
+        }).catch(() => [])
+      )
+    );
+    partyRows.forEach((row, idx) => {
+      const rows = perPokemonResults[idx] ?? [];
+      if (rows.length > 0) {
+        featsByPokemonId.set(row.id, rows);
+      }
+    });
+  }
+
+  for (const [pokeId, rows] of featsByPokemonId.entries()) {
+    rows.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+    featsByPokemonId.set(pokeId, rows);
+  }
+  return featsByPokemonId;
+}
+
+function resolveRowAbilities(
+  row: SupabasePokemonRow,
+  refData: Awaited<ReturnType<typeof getPoke5eReferenceData>>,
+  spRef?: Poke5eSpeciesRef,
+  fakemonRef?: SupabaseFakemonRow
+): {
+  ability: string;
+  abilityDescription: string;
+  extraAbilities: PokemonExtraAbility[];
+} {
+  const lookupCatalogAbility = (
+    keyOrName: string | null | undefined
+  ): { name?: string; description?: string } => {
+    const raw = typeof keyOrName === 'string' ? keyOrName.trim() : '';
+    if (!raw) return {};
+    const lower = raw.toLowerCase();
+    const slug = lower.replace(/[\s_]+/g, '-');
+
+    const spPool: Poke5eSpeciesAbilityRef[] = [
+      ...(spRef?.abilities ?? []),
+      ...(fakemonRef?.ability_pool?.normal ?? []),
+      ...(fakemonRef?.ability_pool?.hidden ?? []),
+    ];
+    const spMatch = spPool.find((item) => {
+      const refId = (item.id || item.referenceId || '').trim().toLowerCase();
+      const nm = (item.name || '').trim().toLowerCase();
+      return refId === lower || refId === slug || nm === lower;
+    });
+
+    const catMatch =
+      refData.abilitiesById.get(lower) ??
+      refData.abilitiesById.get(slug) ??
+      refData.abilitiesByName.get(lower);
+
+    return {
+      name: spMatch?.name?.trim() || catMatch?.name?.trim(),
+      description: spMatch?.description?.trim() || catMatch?.description?.trim(),
+    };
+  };
+
+  const resolvedAbilities: Array<{ name: string; description: string }> = [];
+  const seenAbilityKeys = new Set<string>();
+  const pushAbility = (
+    rawNameOrId?: string | null,
+    rawDescription?: string | null
+  ) => {
+    const cleanInput = typeof rawNameOrId === 'string' ? rawNameOrId.trim() : '';
+    const cleanDesc = typeof rawDescription === 'string' ? rawDescription.trim() : '';
+    if (!cleanInput && !cleanDesc) return;
+    const catalogInfo = lookupCatalogAbility(cleanInput);
+    const resolvedName =
+      catalogInfo.name ||
+      (cleanInput.includes('-') || cleanInput.includes('_')
+        ? formatSlugLabel(cleanInput)
+        : cleanInput) ||
+      'Ability';
+    const dedupKey = resolvedName.toLowerCase();
+    if (seenAbilityKeys.has(dedupKey)) return;
+    seenAbilityKeys.add(dedupKey);
+    resolvedAbilities.push({
+      name: resolvedName,
+      description: cleanDesc || catalogInfo.description || '',
+    });
+  };
+
+  if (Array.isArray(row.abilities) && row.abilities.length > 0) {
+    for (const abEntry of row.abilities) {
+      if (!abEntry) continue;
+      const catFromRef = lookupCatalogAbility(
+        abEntry.referenceId || abEntry.name
+      );
+      const displayName =
+        abEntry.name?.trim() ||
+        catFromRef.name ||
+        (abEntry.referenceId ? formatSlugLabel(abEntry.referenceId) : '');
+      pushAbility(
+        displayName || abEntry.referenceId,
+        abEntry.description?.trim() || catFromRef.description
+      );
+    }
+  }
+  if (row.ability?.trim()) {
+    pushAbility(row.ability);
+  }
+  if (resolvedAbilities.length === 0) {
+    const fallbackSpAbility =
+      spRef?.abilities?.[0] || fakemonRef?.ability_pool?.normal?.[0];
+    if (fallbackSpAbility) {
+      pushAbility(
+        fallbackSpAbility.name ||
+          fallbackSpAbility.id ||
+          fallbackSpAbility.referenceId,
+        fallbackSpAbility.description
+      );
+    } else if (fakemonRef?.abilities?.[0]) {
+      pushAbility(fakemonRef.abilities[0]);
+    }
+  }
+
+  const primaryAbility = resolvedAbilities[0] ?? {
+    name: 'None',
+    description: '',
+  };
+  const extraAbilities: PokemonExtraAbility[] = resolvedAbilities
+    .slice(1)
+    .map((ab, idx) => ({
+      id: `ab-${row.id}-${idx + 1}`,
+      name: ab.name,
+      description: ab.description,
+    }));
+
+  return {
+    ability: primaryAbility.name,
+    abilityDescription: primaryAbility.description,
+    extraAbilities,
+  };
+}
+
+/**
+ * Fetches live Trainer Feats + all party Pokémon Abilities and Feats directly
+ * from a linked poke5e.app character sheet without overwriting HP/Moves/Bag.
+ */
+export async function fetchPoke5eTraitsByReadKey(urlOrKey: string): Promise<{
+  trainerId: string;
+  readKey: string;
+  trainerFeats: PokemonFeat[];
+  pokemonTraits: Array<{
+    poke5eId: number;
+    name: string;
+    species: string;
+    ability: string;
+    abilityDescription: string;
+    extraAbilities: PokemonExtraAbility[];
+    feats: PokemonFeat[];
+  }>;
+}> {
+  const parsed = parsePoke5eUrlOrKey(urlOrKey);
+  if (!parsed) {
+    throw new Error('Link atau Read Key poke5e.app tidak valid.');
+  }
+
+  const trainerRow = await callPoke5eRpc<SupabaseTrainerRow | null>(
+    'get_trainer',
+    { _read_key: parsed.readKey },
+    true
+  );
+
+  if (!trainerRow || !trainerRow.id) {
+    throw new Error(`Trainer "${parsed.readKey}" tidak ditemukan di poke5e.app.`);
+  }
+
+  const effectiveReadKey = trainerRow.read_key || parsed.readKey;
+
+  const [pokemonRows, trainerFeatRows, trainerPokemonFeatRows, refData] =
+    await Promise.all([
+      callPoke5eRpc<SupabasePokemonRow[]>('get_pokemon', {
+        _trainer_id: trainerRow.id,
+      }).catch(() => []),
+      callPoke5eRpc<SupabaseTrainerFeatRow[]>('get_trainer_feats', {
+        _read_key: effectiveReadKey,
+      }).catch(() => []),
+      callPoke5eRpc<SupabasePokemonFeatRow[]>('get_trainer_pokemon_feats', {
+        _trainer_id: trainerRow.id,
+      }).catch(() => []),
+      getPoke5eReferenceData(),
+    ]);
+
+  const partyRows = (pokemonRows ?? []).slice(0, 6);
+  const fakemonReadKeys = Array.from(
+    new Set(
+      partyRows
+        .map((row) => (typeof row.species === 'string' ? row.species.trim() : ''))
+        .filter((sp) => /^f\./i.test(sp))
+        .map((sp) => sp.slice(2).trim())
+        .filter(Boolean)
+    )
+  );
+
+  const [fakemonBySpeciesId, featsByPokemonId] = await Promise.all([
+    fetchFakemonMapByReadKeys(fakemonReadKeys),
+    resolvePokemonFeatsByPartyRows(partyRows, trainerPokemonFeatRows ?? []),
+  ]);
+
+  const trainerFeats = [...(trainerFeatRows ?? [])]
+    .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+    .map(mapSupabaseFeatRow)
+    .filter((f): f is PokemonFeat => f !== null);
+
+  const pokemonTraits = partyRows.map((row) => {
+    const rawSpecies = String(row.species || '').trim();
+    const isFakemon = /^f\./i.test(rawSpecies);
+    const spRef = !isFakemon
+      ? refData.speciesById.get(rawSpecies.toLowerCase())
+      : undefined;
+    const fakemonRef = isFakemon
+      ? fakemonBySpeciesId.get(rawSpecies.toLowerCase())
+      : undefined;
+
+    const resolvedSpecies =
+      spRef?.name ||
+      fakemonRef?.species_name ||
+      (isFakemon ? 'Fakémon' : rawSpecies) ||
+      'Unknown';
+
+    const { ability, abilityDescription, extraAbilities } = resolveRowAbilities(
+      row,
+      refData,
+      spRef,
+      fakemonRef
+    );
+
+    const feats = (featsByPokemonId.get(row.id) ?? [])
+      .map(mapSupabaseFeatRow)
+      .filter((f): f is PokemonFeat => f !== null);
+
+    return {
+      poke5eId: row.id,
+      name: row.nickname || resolvedSpecies || 'Pokémon',
+      species: resolvedSpecies,
+      ability,
+      abilityDescription,
+      extraAbilities,
+      feats,
+    };
+  });
+
+  return {
+    trainerId: trainerRow.id,
+    readKey: effectiveReadKey,
+    trainerFeats,
+    pokemonTraits,
+  };
+}
+
 /**
  * Fetches a full Trainer + Pokémon team directly from poke5e.app using a
  * poke5e.app share link (`https://poke5e.app/trainers?id=...`) or raw Read Key.
@@ -1000,31 +1531,48 @@ export async function importFromPoke5eLink(
     const effectiveReadKey = trainerRow.read_key || parsed.readKey;
     let inventoryFetchFailed = false;
 
-    const [pokemonRows, moveRows, heldItemRows, inventoryRows, refData] =
-      await Promise.all([
-        callPoke5eRpc<SupabasePokemonRow[]>('get_pokemon', {
-          _trainer_id: trainerRow.id,
-        }).catch(() => []),
-        callPoke5eRpc<SupabaseMoveRow[]>('get_trainer_movesets', {
-          _trainer_id: trainerRow.id,
-        }).catch(() => []),
-        callPoke5eRpc<SupabaseHeldItemRow[]>('get_trainer_held_items', {
-          _trainer_id: trainerRow.id,
-        }).catch(() => []),
-        callPoke5eRpc<SupabaseInventoryRow[]>('get_inventory_items', {
-          _read_key: effectiveReadKey,
-        }).catch(() => {
-          inventoryFetchFailed = true;
-          return [];
-        }),
-        getPoke5eReferenceData(),
-      ]);
+    const [
+      pokemonRows,
+      moveRows,
+      heldItemRows,
+      inventoryRows,
+      trainerFeatRows,
+      trainerPokemonFeatRows,
+      refData,
+    ] = await Promise.all([
+      callPoke5eRpc<SupabasePokemonRow[]>('get_pokemon', {
+        _trainer_id: trainerRow.id,
+      }).catch(() => []),
+      callPoke5eRpc<SupabaseMoveRow[]>('get_trainer_movesets', {
+        _trainer_id: trainerRow.id,
+      }).catch(() => []),
+      callPoke5eRpc<SupabaseHeldItemRow[]>('get_trainer_held_items', {
+        _trainer_id: trainerRow.id,
+      }).catch(() => []),
+      callPoke5eRpc<SupabaseInventoryRow[]>('get_inventory_items', {
+        _read_key: effectiveReadKey,
+      }).catch(() => {
+        inventoryFetchFailed = true;
+        return [];
+      }),
+      callPoke5eRpc<SupabaseTrainerFeatRow[]>('get_trainer_feats', {
+        _read_key: effectiveReadKey,
+      }).catch(() => []),
+      callPoke5eRpc<SupabasePokemonFeatRow[]>('get_trainer_pokemon_feats', {
+        _trainer_id: trainerRow.id,
+      }).catch(() => []),
+      getPoke5eReferenceData(),
+    ]);
 
     const mappedBag = mapSupabaseInventoryRowsToBag(
       inventoryRows ?? [],
       refData.itemsById
     );
     const nowIso = new Date().toISOString();
+    const trainerFeats = [...(trainerFeatRows ?? [])]
+      .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+      .map(mapSupabaseFeatRow)
+      .filter((f): f is PokemonFeat => f !== null);
 
     const trainer: TrainerSheet = {
       id: 'trainer',
@@ -1058,6 +1606,7 @@ export async function importFromPoke5eLink(
       skills: mapSupabaseSkills(trainerRow),
       pokeballs: mappedBag.pokeballs,
       items: mappedBag.items,
+      feats: trainerFeats,
       money: Number(trainerRow.money ?? 0),
       badges: 0,
       trainerPaths: trainerRow.path_name || '',
@@ -1109,24 +1658,10 @@ export async function importFromPoke5eLink(
       )
     );
 
-    const fakemonBySpeciesId = new Map<string, SupabaseFakemonRow>();
-    if (fakemonReadKeys.length > 0) {
-      const fakemonResults = await Promise.all(
-        fakemonReadKeys.map((readKey) =>
-          callPoke5eRpc<SupabaseFakemonRow | null>(
-            'get_fakemon',
-            { _read_key: readKey },
-            true
-          ).catch(() => null)
-        )
-      );
-      fakemonReadKeys.forEach((readKey, idx) => {
-        const fakemonRow = fakemonResults[idx];
-        if (fakemonRow) {
-          fakemonBySpeciesId.set(`f.${readKey.toLowerCase()}`, fakemonRow);
-        }
-      });
-    }
+    const [fakemonBySpeciesId, featsByPokemonId] = await Promise.all([
+      fetchFakemonMapByReadKeys(fakemonReadKeys),
+      resolvePokemonFeatsByPartyRows(partyRows, trainerPokemonFeatRows ?? []),
+    ]);
 
     const pokemon: PokemonSheet[] = partyRows.map((row) => {
       const rawSpecies = String(row.species || '').trim();
@@ -1138,13 +1673,16 @@ export async function importFromPoke5eLink(
         ? fakemonBySpeciesId.get(rawSpecies.toLowerCase())
         : undefined;
 
-      const abilityEntry =
-        row.abilities && row.abilities.length > 0 ? row.abilities[0] : undefined;
-      const abilityName =
-        row.ability ||
-        abilityEntry?.name ||
-        abilityEntry?.referenceId ||
-        'None';
+      const {
+        ability: primaryAbilityName,
+        abilityDescription: primaryAbilityDescription,
+        extraAbilities,
+      } = resolveRowAbilities(row, refData, spRef, fakemonRef);
+
+      const rawFeatRows = featsByPokemonId.get(row.id) ?? [];
+      const pokemonFeats: PokemonFeat[] = rawFeatRows
+        .map(mapSupabaseFeatRow)
+        .filter((f): f is PokemonFeat => f !== null);
 
       const abilities = {
         str: Number(row.strength ?? 10),
@@ -1231,8 +1769,10 @@ export async function importFromPoke5eLink(
         nature: row.nature
           ? row.nature.charAt(0).toUpperCase() + row.nature.slice(1)
           : 'Hardy',
-        ability: String(abilityName),
-        abilityDescription: abilityEntry?.description || '',
+        ability: primaryAbilityName,
+        abilityDescription: primaryAbilityDescription,
+        ...(extraAbilities.length > 0 ? { extraAbilities } : {}),
+        feats: pokemonFeats,
         hpCurrent: Number(row.hp_cur ?? 20),
         hpMax: Number(row.hp_max ?? 20),
         tempHp: 0,
@@ -1374,6 +1914,7 @@ export function normalizeJsonToWorkspace(rawJson: unknown): PartyWorkspace | nul
         other: String((t.pokeballs as Record<string, unknown> | undefined)?.other ?? ''),
       },
       items: normalizeTrainerItems(t as Partial<TrainerSheet>),
+      ...(Array.isArray(t.feats) ? { feats: parseFeatListFromJson(t.feats) } : {}),
       money: Number(t.money ?? 0),
       badges: Number(t.badges ?? 0),
       trainerPaths: String(t.trainerPaths || ''),
