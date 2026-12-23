@@ -3,6 +3,7 @@ import {
   Check,
   Download,
   FileUp,
+  Grid3x3,
   History,
   Maximize2,
   Minimize2,
@@ -21,6 +22,7 @@ import { PokedexLens } from './PokemonAccessories';
 
 interface TopBarProps {
   onOpenImport: () => void;
+  onOpenTypeChart: () => void;
   onExportJson: () => void;
   onToggleMobileLog: () => void;
   unreadLogCount: number;
@@ -28,6 +30,7 @@ interface TopBarProps {
 
 export function TopBar({
   onOpenImport,
+  onOpenTypeChart,
   onExportJson,
   onToggleMobileLog,
   unreadLogCount,
@@ -250,6 +253,18 @@ export function TopBar({
                   <Moon className="w-3.5 h-3.5 text-[#6D5848] shrink-0" />
                 )}
                 <span>{theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenTypeChart();
+                  setShowMobileMenu(false);
+                }}
+                className="gba-btn w-full flex items-center gap-2 px-3 min-h-[42px] text-xs font-medium text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer text-left"
+              >
+                <Grid3x3 className="w-3.5 h-3.5 text-[#0284C7] dark:text-sky-400 shrink-0" />
+                <span>Type Chart</span>
               </button>
 
               <button

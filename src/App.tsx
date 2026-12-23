@@ -1,5 +1,5 @@
 import OBR from '@owlbear-rodeo/sdk';
-import { CheckCircle2, History, ListOrdered, ScrollText, X } from 'lucide-react';
+import { CheckCircle2, Grid3x3, History, ListOrdered, ScrollText, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AddPokemonModal } from './components/AddPokemonModal';
 import { CharacterSheet } from './components/CharacterSheet';
@@ -9,6 +9,8 @@ import { PartySidebar } from './components/PartySidebar';
 import { PixelCursor } from './components/PokemonAccessories';
 import { RollLogPanel } from './components/RollLogPanel';
 import { TopBar } from './components/TopBar';
+import { TypeEffectivenessModal } from './components/TypeEffectivenessModal';
+import { PokemonType } from './types/pokemon5e';
 import { useCharacterStore } from './store/useCharacterStore';
 import {
   loadLocalInitiativeBackup,
@@ -43,6 +45,11 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'sheet' | 'initiative' | 'history'>('sheet');
   const [showImportModal, setShowImportModal] = useState(false);
   const [showAddPokemonModal, setShowAddPokemonModal] = useState(false);
+  const [typeChartState, setTypeChartState] = useState<{
+    open: boolean;
+    attackType?: PokemonType;
+    defenderTypes?: PokemonType[];
+  }>({ open: false });
   const [unreadCount, setUnreadCount] = useState(0);
   const [dismissedRollId, setDismissedRollId] = useState<string | null>(null);
 
@@ -207,6 +214,7 @@ export default function App() {
     <div className="h-screen w-full bg-[#FBF7EE] dark:bg-[#151210] text-[#231B15] dark:text-[#F3ECE1] flex flex-col overflow-hidden overflow-x-hidden">
       <TopBar
         onOpenImport={() => setShowImportModal(true)}
+        onOpenTypeChart={() => setTypeChartState({ open: true })}
         onExportJson={handleExportJson}
         onToggleMobileLog={handleOpenHistoryFromTopBar}
         unreadLogCount={unreadCount}
@@ -291,6 +299,16 @@ export default function App() {
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
+            onClick={() => setTypeChartState({ open: true })}
+            title="Open Pokémon 5e Type Effectiveness Reference & Calculator"
+            className="gba-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F7F1E4] dark:hover:bg-[#322B26] text-[#231B15] dark:text-[#F3ECE1] cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Grid3x3 className="w-3.5 h-3.5 text-[#0284C7] dark:text-sky-400" />
+            <span>Type Chart</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => handleSelectTab('initiative')}
             title={
               currentTurn
@@ -333,7 +351,16 @@ export default function App() {
         />
 
         {activeTab === 'sheet' && (
-          <CharacterSheet onOpenImport={() => setShowImportModal(true)} />
+          <CharacterSheet
+            onOpenImport={() => setShowImportModal(true)}
+            onOpenTypeChart={(ctx) =>
+              setTypeChartState({
+                open: true,
+                attackType: ctx?.attackType,
+                defenderTypes: ctx?.defenderTypes,
+              })
+            }
+          />
         )}
         {activeTab === 'initiative' && (
           <InitiativeTable
@@ -540,6 +567,14 @@ export default function App() {
 
       {showAddPokemonModal && (
         <AddPokemonModal onClose={() => setShowAddPokemonModal(false)} />
+      )}
+
+      {typeChartState.open && (
+        <TypeEffectivenessModal
+          onClose={() => setTypeChartState({ open: false })}
+          initialAttackType={typeChartState.attackType}
+          initialDefenderTypes={typeChartState.defenderTypes}
+        />
       )}
     </div>
   );

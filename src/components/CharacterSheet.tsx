@@ -57,13 +57,20 @@ import { TrainerBagPanel } from './TrainerBagPanel';
 
 interface CharacterSheetProps {
   onOpenImport?: () => void;
+  onOpenTypeChart?: (ctx?: {
+    attackType?: PokemonType;
+    defenderTypes?: PokemonType[];
+  }) => void;
 }
 
 type MobileSectionTab = 'stats' | 'moves' | 'bag' | 'notes';
 
 const autoSyncedTrainerTraitKeys = new Set<string>();
 
-export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
+export function CharacterSheet({
+  onOpenImport,
+  onOpenTypeChart,
+}: CharacterSheetProps) {
   const activeChar = useCharacterStore(selectActiveCharacter);
   const updateTrainer = useCharacterStore((s) => s.updateTrainer);
   const resetTrainerToBlank = useCharacterStore((s) => s.resetTrainerToBlank);
@@ -556,6 +563,7 @@ export function CharacterSheet({ onOpenImport }: CharacterSheetProps) {
       onAddMove={(mv) => addMove(activeChar.id, mv)}
       onUpdateMove={(moveId, patch) => updateMove(activeChar.id, moveId, patch)}
       onRemoveMove={(moveId) => removeMove(activeChar.id, moveId)}
+      onOpenTypeChart={onOpenTypeChart}
     />
   ) : null;
 

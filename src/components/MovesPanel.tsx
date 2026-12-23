@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Crosshair, Edit3, Flame, Minus, Plus, RotateCcw, ShieldAlert, Sparkles, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, Crosshair, Edit3, Flame, Grid3x3, Minus, Plus, RotateCcw, ShieldAlert, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AbilityKey,
@@ -43,6 +43,10 @@ interface MovesPanelProps {
   onAddMove: (move: Omit<Move, 'id'>) => void;
   onUpdateMove: (moveId: string, patch: Partial<Move>) => void;
   onRemoveMove: (moveId: string) => void;
+  onOpenTypeChart?: (ctx?: {
+    attackType?: PokemonType;
+    defenderTypes?: PokemonType[];
+  }) => void;
 }
 
 const DAMAGE_MODIFIER_OPTIONS: Array<{ value: DamageModifierRule; label: string }> = [
@@ -72,6 +76,7 @@ export function MovesPanel({
   onAddMove,
   onUpdateMove,
   onRemoveMove,
+  onOpenTypeChart,
 }: MovesPanelProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [catalogMoves, setCatalogMoves] = useState<Poke5eMoveRef[]>([]);
@@ -225,14 +230,32 @@ export function MovesPanel({
           Battle Moves ({pokemon.moves.length})
         </h3>
 
-        <button
-          type="button"
-          onClick={() => setShowAddForm((prev) => !prev)}
-          className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer shrink-0 whitespace-nowrap"
-        >
-          {showAddForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-          <span>{showAddForm ? 'Close' : 'Add Move'}</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenTypeChart && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenTypeChart({
+                  attackType: pokemon.moves[0]?.type ?? pokemon.types[0],
+                  defenderTypes: pokemon.types,
+                })
+              }
+              title="Open Type Effectiveness Helper"
+              className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#231B15] dark:text-[#F3ECE1] bg-[#FFFDF9] dark:bg-[#26211D] hover:bg-[#F5EFE2] dark:hover:bg-[#322B26] cursor-pointer whitespace-nowrap"
+            >
+              <Grid3x3 className="w-3.5 h-3.5 text-[#0284C7] dark:text-sky-400" />
+              <span>Types</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowAddForm((prev) => !prev)}
+            className="gba-btn min-h-[38px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C62828] hover:bg-[#B71C1C] border-[#991B1B] cursor-pointer whitespace-nowrap"
+          >
+            {showAddForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+            <span>{showAddForm ? 'Close' : 'Add Move'}</span>
+          </button>
+        </div>
       </div>
 
       {statusWarning && (
